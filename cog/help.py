@@ -12,6 +12,7 @@ CATEGORY_ORDER = [
     ("AI", "AI & Tasks"),
     ("Moderation", "Moderation & Staff"),
     ("Community", "Community & Automation"),
+    ("Music", "Music & Voice"),
     ("Utility", "Utility & Info"),
     ("Fun", "Fun & Games"),
     ("Other", "Other"),
@@ -54,13 +55,19 @@ COG_CATEGORY = {
     "Economy": "Fun",
     "Casino": "Fun",
     "Oracle": "Fun",
+    "TicTacToe": "Fun",
     "AFK": "Community",
+    "Verify": "Community",
+    "Music": "Music",
+    "Brains": "AI",
+    "System": "Utility",
 }
 
 CATEGORY_ICON = {
     "AI": E.BRAIN,
     "Moderation": E.SHIELD,
     "Community": E.USERS,
+    "Music": E.MUSIC,
     "Utility": E.TOOLS,
     "Fun": E.GAMEPAD,
     "Other": E.BOX,

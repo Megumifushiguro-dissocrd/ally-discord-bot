@@ -1,21 +1,17 @@
-"""Shared Gemini service: one model, many endpoints, limits and live stats.
+"""Shared AI service facade: per-user limits + the multi-provider Brain.
 
 Every AI feature (chat, tasks, AI tools) goes through AIService so that:
-  * only gemini-3.1-flash-lite is used,
-  * API keys and endpoints rotate from ai.txt (Endpoint / 2Endpoint / 3Endpoint /
-    4Endpoint blocks, 11 key slots each) with automatic failover on quota errors,
+  * only gemini-3.1-flash-lite is used for Gemini,
+  * credentials rotate from ai.txt (endpoints) and brains.txt (six providers:
+    Gemini, ChatGPT, Anthropic, Groq, OpenRouter, Kimi) with per-key quota
+    cooldowns and automatic failover,
   * the bot personality comes from systemprompt.txt (editable without restart),
   * each user has minute + daily limits,
-  * users are pinged with a clear "AI API is not working" message on limits/errors.
+  * users are pinged with a clear "AI API is not working" message on limits/errors,
+  * responses are safety-sanitized (secrets redacted, blocklists applied).
 
-ai.txt example (empty slots are skipped, lines can be deleted freely):
-
-    Endpoint:
-    api: AIzaSy...
-    api1: AIzaSy...
-
-    2Endpoint: https://generativelanguage.googleapis.com
-    api: AIzaSy...
+The heavy lifting lives in the `brain/` package; this module keeps the stable
+public API the cogs and tests use.
 """
 
 from __future__ import annotations
@@ -29,102 +25,28 @@ from collections import deque
 from typing import Any
 
 import discord
-from google import genai
-from google.genai import types
 
 import emoji as E
+from brain import memory as brain_memory
+from brain import safety as brain_safety
+from brain.config import (
+    AI_CONFIG_FILE,
+    BRAINS_CONFIG_FILE,
+    DEFAULT_ENDPOINT,
+    DEFAULT_SYSTEM,
+    SYSTEM_PROMPT_FILE,
+    ai_keys_configured,
+    load_ai_endpoints,
+    load_brain_config,
+    load_system_prompt,
+)
+from brain.errors import BrainError, BrainQuota, BrainUnavailable
+from brain.service import BrainService, BrainResult
 from utils import error_embed
 
 MODEL = "gemini-3.1-flash-lite"
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-AI_CONFIG_FILE = os.path.join(BASE_DIR, "ai.txt")
-SYSTEM_PROMPT_FILE = os.path.join(BASE_DIR, "systemprompt.txt")
-
-DEFAULT_ENDPOINT = "https://generativelanguage.googleapis.com"
-DEFAULT_SYSTEM = (
-    "You are Ally, a friendly and helpful Discord bot. "
-    "Answer clearly and accurately, keep it reasonably concise, and use short paragraphs or bullet points."
-)
 
 USER_AGENT = "NeoSearchEngine1.0/MozillaAndroind+11.9"
-
-# "Endpoint:", "2Endpoint:", "Endpoint 2:", "3 endpoint:" ... all open a new block.
-ENDPOINT_RE = re.compile(r"^(?:(\d+)\s*endpoint|endpoint\s*(\d+)?)\s*:\s*(.*)$", re.IGNORECASE)
-# "api:", "api1:", ... "api0:" — up to 11 key slots per endpoint.
-KEY_RE = re.compile(r"^api\d{0,2}\s*:\s*(.*)$", re.IGNORECASE)
-
-
-def _clean_value(raw: str) -> str:
-    value = (raw or "").strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
-        value = value[1:-1].strip()
-    return value
-
-
-def load_ai_endpoints(path: str | None = None) -> list[dict[str, Any]]:
-    """Parse ai.txt into [{"url": str, "keys": [str, ...]}, ...].
-
-    Missing/blank files simply return an empty list — callers fall back to
-    the GEMINI_API_KEY environment variable. Empty key slots and whole
-    endpoints without keys are skipped, so users can delete lines freely.
-    """
-    path = path or AI_CONFIG_FILE
-    endpoints: list[dict[str, Any]] = []
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().splitlines()
-    except OSError:
-        return endpoints
-
-    current: dict[str, Any] | None = None
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        match = ENDPOINT_RE.match(stripped)
-        if match:
-            url = _clean_value(match.group(3) or "") or DEFAULT_ENDPOINT
-            current = {"url": url, "keys": []}
-            endpoints.append(current)
-            continue
-        match = KEY_RE.match(stripped)
-        if match and current is not None:
-            key = _clean_value(match.group(1) or "")
-            if key:
-                current["keys"].append(key)
-    return [ep for ep in endpoints if ep["keys"]] or endpoints
-
-
-def ai_keys_configured(path: str | None = None) -> bool:
-    """True when ai.txt holds at least one non-empty API key."""
-    return any(ep["keys"] for ep in load_ai_endpoints(path))
-
-
-_system_prompt_cache: tuple[float, str] | None = None
-
-
-def load_system_prompt(path: str | None = None) -> str:
-    """Read systemprompt.txt (cached by mtime). Falls back to DEFAULT_SYSTEM.
-
-    Lines starting with # are comments. Edits apply to the next AI message.
-    """
-    global _system_prompt_cache
-    path = path or SYSTEM_PROMPT_FILE
-    try:
-        mtime = os.path.getmtime(path)
-    except OSError:
-        return DEFAULT_SYSTEM
-    if _system_prompt_cache is not None and _system_prompt_cache[0] == mtime:
-        return _system_prompt_cache[1] or DEFAULT_SYSTEM
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = "\n".join(
-                line for line in f.read().splitlines() if not line.strip().startswith("#")
-            ).strip()
-    except OSError:
-        return DEFAULT_SYSTEM
-    _system_prompt_cache = (mtime, text)
-    return text or DEFAULT_SYSTEM
 
 
 def _env_int(name: str, default: int, minimum: int = 1) -> int:
@@ -142,17 +64,6 @@ MAX_CONCURRENCY = _env_int("AI_CONCURRENCY", 2)
 API_COOLDOWN = _env_int("AI_QUOTA_COOLDOWN", 60)   # seconds after quota/rate-limit
 REQUEST_TIMEOUT = _env_int("AI_REQUEST_TIMEOUT", 25)
 MAX_ATTEMPTS = _env_int("AI_MAX_ATTEMPTS", 2)
-
-QUOTA_MARKERS = (
-    "resource_exhausted",
-    "exceeded your current quota",
-    "quota",
-    "rate limit",
-    "rate_limit",
-    "too many requests",
-    "429",
-    "billing",
-)
 
 
 class AIError(Exception):
@@ -186,11 +97,6 @@ class AIUnavailable(AIError):
         super().__init__(detail or "Gemini is unavailable")
 
 
-def _is_quota_error(exc: Exception) -> bool:
-    text = f"{type(exc).__name__}: {exc}".lower()
-    return any(marker in text for marker in QUOTA_MARKERS)
-
-
 def _seconds_until_utc_midnight(now: float | None = None) -> float:
     now = time.time() if now is None else now
     day = int(now // 86400)
@@ -198,20 +104,11 @@ def _seconds_until_utc_midnight(now: float | None = None) -> float:
 
 
 class AIService:
-    """Async facade around google-genai with endpoint rotation and limits."""
+    """Async facade: per-user limits in front of the multi-provider brain."""
 
     def __init__(self, api_key: str) -> None:
         self.api_key = (api_key or "").strip()
-        self.endpoints = load_ai_endpoints()
-        # Flatten (endpoint url, key) pairs; fall back to the env/file key.
-        self._pairs: list[tuple[str, str]] = [
-            (ep["url"], key) for ep in self.endpoints for key in ep["keys"]
-        ]
-        if not self._pairs and self.api_key:
-            self._pairs = [(DEFAULT_ENDPOINT, self.api_key)]
-        self._clients: dict[int, genai.Client] = {}
-        self._pair_index = 0
-        self._pair_down: dict[int, float] = {}
+        self.brain = BrainService(fallback_key=self.api_key, cooldown=API_COOLDOWN)
         self._semaphore = asyncio.Semaphore(MAX_CONCURRENCY)
         self._windows: dict[int, deque[float]] = {}
         self._daily: dict[int, list[Any]] = {}  # user_id -> [utc_day, count]
@@ -231,41 +128,20 @@ class AIService:
             "user_window": USER_WINDOW,
             "user_daily_limit": USER_DAILY_LIMIT,
             "quota_cooldown": API_COOLDOWN,
-            "endpoints": len(self.endpoints),
-            "keys": len(self._pairs),
+            "endpoints": len(load_ai_endpoints()),
+            "keys": self.brain.config.total_keys() + (1 if self.api_key and not ai_keys_configured() else 0),
         }
 
-    # ---- endpoint rotation -------------------------------------------------
+    # ---- convenience passthroughs (kept for cogs/tests) ----------------------
     @property
     def system_prompt(self) -> str:
         return load_system_prompt()
 
-    def _client(self, index: int) -> genai.Client:
-        client = self._clients.get(index)
-        if client is None:
-            url, key = self._pairs[index]
-            client = genai.Client(api_key=key, http_options=types.HttpOptions(base_url=url))
-            self._clients[index] = client
-        return client
+    @property
+    def has_brain(self) -> bool:
+        return self.brain.has_brain
 
-    def _next_pair(self) -> int | None:
-        """Round-robin the next (endpoint, key) pair that is not cooling down."""
-        now = time.time()
-        total = len(self._pairs)
-        for offset in range(total):
-            index = (self._pair_index + offset) % total
-            if self._pair_down.get(index, 0.0) <= now:
-                self._pair_index = (index + 1) % total
-                return index
-        return None
-
-    def _cooldown_all(self) -> None:
-        now = time.time()
-        self._down_until = now + API_COOLDOWN
-        for index in range(len(self._pairs)):
-            self._pair_down[index] = max(self._pair_down.get(index, 0.0), now + API_COOLDOWN)
-
-    # ---- limits --------------------------------------------------------------
+    # ---- limits ----------------------------------------------------------------
     def _prune(self, now: float) -> None:
         cutoff = now - USER_WINDOW
         for uid in list(self._windows):
@@ -313,7 +189,7 @@ class AIService:
         self._last_users[user_id] = now
         self.stats["requests"] += 1
 
-    # ---- generation -------------------------------------------------------
+    # ---- generation -------------------------------------------------------------
     async def generate(
         self,
         prompt: str,
@@ -323,8 +199,9 @@ class AIService:
         json_mode: bool = False,
         temperature: float | None = None,
         max_output_tokens: int | None = None,
+        use_memory: bool = False,
     ) -> str:
-        """Generate text from Gemini with rotation, limits and retries."""
+        """Generate text through the brain with limits, failover and safety."""
         if user_id is not None:
             self.check_limit(user_id)
         else:
@@ -333,75 +210,40 @@ class AIService:
                 self.stats["quota_hits"] += 1
                 raise AIQuotaExceeded(self._down_until - now, self.stats.get("last_error") or "")
 
-        if not self._pairs:
+        if not self.brain.has_brain:
             raise AIUnavailable(
-                "No Gemini API key configured — add keys to ai.txt or set GEMINI_API_KEY."
+                "No AI API key configured — add keys to ai.txt/brains.txt or set GEMINI_API_KEY."
             )
         if user_id is not None:
             self._consume(user_id)
 
-        config_kwargs: dict[str, Any] = {"system_instruction": system or self.system_prompt or DEFAULT_SYSTEM}
-        if json_mode:
-            config_kwargs["response_mime_type"] = "application/json"
-        if temperature is not None:
-            config_kwargs["temperature"] = temperature
-        if max_output_tokens is not None:
-            config_kwargs["max_output_tokens"] = max_output_tokens
-        config = types.GenerateContentConfig(**config_kwargs)
-
-        last_error: Exception | None = None
-        budget = min(len(self._pairs) * MAX_ATTEMPTS, 8)
-        for _ in range(budget):
-            index = self._next_pair()
-            if index is None:
-                self._cooldown_all()
-                self.stats["quota_hits"] += 1
-                self.stats["failures"] += 1
-                raise AIQuotaExceeded(
-                    API_COOLDOWN, self.stats.get("last_error") or "All AI endpoints are cooling down"
+        try:
+            async with self._semaphore:
+                result: BrainResult = await self.brain.complete(
+                    prompt,
+                    system=system,
+                    user_id=user_id,
+                    json_mode=json_mode,
+                    temperature=temperature,
+                    max_tokens=max_output_tokens,
+                    use_memory=use_memory,
                 )
-            started = time.perf_counter()
-            try:
-                async with self._semaphore:
-                    response = await asyncio.wait_for(
-                        self._client(index).aio.models.generate_content(
-                            model=MODEL,
-                            contents=prompt,
-                            config=config,
-                        ),
-                        timeout=REQUEST_TIMEOUT,
-                    )
-                answer = (response.text or "").strip()
-                if not answer:
-                    raise AIUnavailable("Gemini returned an empty answer")
-                self.stats["success"] += 1
-                self.stats["last_latency_ms"] = round((time.perf_counter() - started) * 1000)
-                self.stats["last_error"] = None
-                return answer
-            except AIError:
-                raise
-            except Exception as exc:  # noqa: BLE001 - we classify the provider error
-                last_error = exc
-                text = f"{type(exc).__name__}: {exc}"
-                print(f"{MODEL} key #{index} failed: {text[:240]}", flush=True)
-                self.stats["last_error"] = text[:240]
-                if _is_quota_error(exc):
-                    # This key/endpoint is exhausted — cool it down, rotate.
-                    self._pair_down[index] = time.time() + API_COOLDOWN
-                    self.stats["quota_hits"] += 1
-                    continue
-                if _is_transient(exc):
-                    await asyncio.sleep(1.0)
-                continue
-
-        if last_error is not None and _is_quota_error(last_error):
-            self._cooldown_all()
+        except BrainQuota as exc:
+            self._down_until = time.time() + max(exc.retry_after, 1.0)
             self.stats["quota_hits"] += 1
             self.stats["failures"] += 1
-            raise AIQuotaExceeded(API_COOLDOWN, str(last_error)[:240]) from last_error
-        self.stats["failures"] += 1
-        self.stats["unavailable"] += 1
-        raise AIUnavailable(str(last_error or "unknown error")) from last_error
+            self.stats["last_error"] = exc.detail or str(exc)
+            raise AIQuotaExceeded(exc.retry_after, exc.detail) from exc
+        except BrainError as exc:
+            self.stats["failures"] += 1
+            self.stats["unavailable"] += 1
+            self.stats["last_error"] = str(exc)[:240]
+            raise AIUnavailable(str(exc)) from exc
+
+        self.stats["success"] += 1
+        self.stats["last_latency_ms"] = result.latency_ms
+        self.stats["last_error"] = None
+        return result.text
 
     async def generate_json(
         self,
@@ -414,21 +256,20 @@ class AIService:
         raw = await self.generate(prompt, system=system, user_id=user_id, json_mode=True)
         return parse_json_object(raw)
 
+    async def close(self) -> None:
+        await self.brain.close()
+
     def snapshot(self) -> dict[str, Any]:
         now = time.time()
         self._prune(now)
         data = dict(self.stats)
         data["active_users"] = len(self._last_users)
         data["down_for_s"] = max(0, int(self._down_until - now))
+        try:
+            data["brain"] = self.brain.snapshot()
+        except Exception:  # noqa: BLE001 - snapshot must never break status
+            data["brain"] = {}
         return data
-
-
-def _is_transient(exc: Exception) -> bool:
-    text = f"{type(exc).__name__}".lower()
-    return any(
-        marker in text
-        for marker in ("timeout", "connection", "oserror", "servererror", "serviceunavailable", "badgateway")
-    )
 
 
 def parse_json_object(raw: str) -> Any:
@@ -454,7 +295,7 @@ def parse_json_object(raw: str) -> Any:
         raise AIUnavailable(f"AI returned invalid JSON: {exc}") from exc
 
 
-# ---- user-facing error pings ------------------------------------------------
+# ---- user-facing error pings ----------------------------------------------------
 def _limit_embed(exc: AIError) -> tuple[discord.Embed, str]:
     """Return (embed, plain_summary) for an AI failure."""
     if isinstance(exc, AIUserLimit):

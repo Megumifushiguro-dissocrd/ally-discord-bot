@@ -1,4 +1,11 @@
-discord.py>=2.4
+# Ally — Discord bot (Made by Neel Madanlal)
+discord.py[voice]>=2.7
+davey>=0.1.7,<0.2
 google-genai>=1.0
 aiohttp>=3.9
 python-dotenv>=1.0
+
+# Music stack (YouTube -> .opus at voice-channel bitrate)
+yt-dlp
+imageio-ffmpeg
+psutil

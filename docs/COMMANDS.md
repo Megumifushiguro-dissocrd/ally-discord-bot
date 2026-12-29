@@ -1,6 +1,6 @@
 # Command reference
 
-Ally has **240 commands** across **37 cogs**.
+Ally has **274 commands** across **42 cogs**.
 
 Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefix`). Every command also works by mentioning Ally, e.g. `@Ally ban @user spamming` or `@Ally help`. Natural-language AI tasks use `@Ally task <request>` (alias `!aitask`). Commands are case-insensitive for the prefixless part. Server-only commands reject DMs with a clear error embed.
 
@@ -10,6 +10,7 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 - `@Ally <question>` or replying to an Ally message — ask the AI (gemini-3.1-flash-lite).
 - `@Ally task <plain English request>` / `!task` — AI plans a server task, runs real permission and hierarchy checks, then executes it.
 - When a per-user AI limit or an API quota/failure happens, Ally pings the user and states that the AI API is not working.
+- `!brains` — live panel of all six AI providers (Gemini, ChatGPT, Anthropic, Groq, OpenRouter, Kimi) with key health, testing and the response cache.
 
 ## AI Chat (`AI`)
 
@@ -41,6 +42,15 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 | `!study <topic>` | Build a study plan for a topic. |
 | `!summarize <text>` | Summarize any text into key points. |
 | `!translate <language> <text>` | Translate text into another language. |
+
+## AI Brain Panel (`Brains`)
+
+| Command | Description |
+|---|---|
+| `!brain models` | Show which model each provider uses. |
+| `!brain safety <action>` | Output safety filter: on/off/list/add/remove (mods). |
+| `!brain test <gemini\|chatgpt\|anthropic\|groq\|openrouter\|kimi>` | Live-test every key of one provider (mods). |
+| `!brains` | Show the AI brain panel: providers, keys, health and stats. (alias: !brainpanel) |
 
 ## Ban (`Ban`)
 
@@ -331,6 +341,12 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 | `!predict <question>` | Ask the oracle a question and get a prediction. |
 | `!tarot` | Draw a tarot card and read its meaning. |
 
+## Tic-Tac-Toe (`TicTacToe`)
+
+| Command | Description |
+|---|---|
+| `!ttt <member> [x\|o]` | Play tic-tac-toe against another member. (alias: !tictactoe) |
+
 ## AFK Status (`AFK`)
 
 | Command | Description |
@@ -338,6 +354,34 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 | `!afk [reason]` | Set your AFK status (no reason = clear it). (alias: !away) |
 | `!afkinfo [member]` | Check whether a member is AFK. (alias: !afkcheck) |
 | `!afklist` | List members currently AFK. |
+
+## Music & Playback (`Music`)
+
+| Command | Description |
+|---|---|
+| `!247 <on\|off>` | Keep Ally in the voice channel 24/7. |
+| `!autoplay <on\|off>` | Auto-play related tracks when the queue ends. (alias: !ap) |
+| `!clear` | Clear the whole queue (asks first). |
+| `!dj <role\|off>` | Set (or clear) the DJ role that can control music. (alias: !djrole) |
+| `!enhance <preset\|list>` | Audio enhancement preset applied before encoding. (alias: !fx) |
+| `!history` | Show recently played tracks. (alias: !recent) |
+| `!join` | Make Ally join your voice channel. (alias: !summon, !stay) |
+| `!kbps <auto\|24-384>` | Encoding bitrate: auto (follow the VC) or a fixed 24-384. (alias: !bitrate) |
+| `!leave` | Disconnect and clear the queue. (alias: !dc, !exitvc) |
+| `!loop <off\|track\|queue>` | Loop mode: off, track or queue. (alias: !repeat) |
+| `!musicconfig` | Show this server's music configuration. (alias: !music, !musicstatus) |
+| `!notes <melody>` | Play a chiptune melody: notes C4 D#5 F3:2 and rests. (alias: !chiptune) |
+| `!np` | Show the now-playing card with controls. (alias: !nowplaying) |
+| `!pause` | Pause playback. |
+| `!play <query\|url\|station>` | Play a song: YouTube link, search terms, radio station or stream URL. (alias: !p) |
+| `!queue` | Show the queue with pager buttons. (alias: !q, !list) |
+| `!radio <station\|list\|url>` | Play internet radio: a station name, list, or any stream URL. |
+| `!remove <position>` | Remove a track from the queue by position. |
+| `!resume` | Resume playback. (alias: !unpause, !continue) |
+| `!shuffle` | Shuffle the queue. |
+| `!skip` | Skip the current track. (alias: !s, !next) |
+| `!stop` | Stop playback and clear the queue (asks first). |
+| `!volume <0-200>` | Set playback volume (applies from the next track — opus encoding gain). (alias: !vol) |
 
 ## Utility (`Utility`)
 
@@ -429,6 +473,22 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 | `!serverconfig` | Overview of every configured system in this server. |
 | `!setprefix <prefix>` | Set a custom command prefix for this server. |
 | `!topic <text\|clear>` | Set or clear the current channel's topic. |
+
+## System & Host Stats (`System`)
+
+| Command | Description |
+|---|---|
+| `!allyinfo` | Full system card: bot stats + host CPU/RAM/disk. (alias: !sysinfo, !systems, !hostinfo) |
+| `!latency` | Gateway + host latency check. |
+
+## Verification (`Verify`)
+
+| Command | Description |
+|---|---|
+| `!verify disable` | Remove the verification configuration. |
+| `!verify resend` | Repost the verification panel. |
+| `!verify setup <role> [#channel]` | Create the verification panel for a role. |
+| `!verify status` | Show the verification configuration. |
 
 ## Help (`Help`)
 

@@ -6,7 +6,9 @@ This script automatically re-runs itself with the project's .venv.
 
 Configuration:
     .env               TOKEN="...", PREFIX="!", optional GEMINI_API_KEY="..."
-    ai.txt             API endpoints + keys (4 endpoint blocks, 11 slots each)
+    ai.txt             Gemini API endpoints + keys (4 endpoint blocks, 11 slots each)
+    brains.txt         Six-provider AI keys: Gemini, ChatGPT, Anthropic, Groq,
+                       OpenRouter, Kimi (priority routing + failover)
     systemprompt.txt   Ally's AI personality (editable without restart)
     token.txt          fallback token file
 """
@@ -36,7 +38,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 MODEL = "gemini-3.1-flash-lite"
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 STREAM_URL = os.getenv("STREAM_URL", "https://www.twitch.tv/ally")
 COG_NAMES = [
     # Core moderation & community
@@ -80,6 +82,12 @@ COG_NAMES = [
     "casino",
     "oracle",
     "afk",
+    # 1.6.0 pack — music, AI brain, verification, games, system
+    "music",
+    "brains",
+    "verify",
+    "tictactoe",
+    "system",
 ]
 PRESENCE_INTERVAL = 15
 
@@ -187,6 +195,11 @@ class Ally(commands.Bot):
     async def close(self) -> None:
         if self._presence_task is not None:
             self._presence_task.cancel()
+        if self.ai_service is not None:
+            try:
+                await self.ai_service.close()
+            except Exception:  # noqa: BLE001 - shutdown must never raise
+                pass
         if self.session is not None:
             await self.session.close()
         await super().close()

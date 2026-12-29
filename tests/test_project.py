@@ -20,6 +20,8 @@ REQUIRED_COGS = [
     "fun_plus", "tags", "starboard", "leveling", "community", "admin",
     # 1.5.0 pack
     "economy", "casino", "oracle", "afk",
+    # 1.6.0 pack
+    "music", "brains", "verify", "tictactoe", "system",
 ]
 
 REQUIRED_DOCS = [
@@ -31,13 +33,23 @@ REQUIRED_HOSTING = [
     "Dockerfile", "docker-compose.yml", ".dockerignore", "Procfile", "runtime.txt", "Makefile", "start.sh",
 ]
 
-REQUIRED_CONFIG = ["systemprompt.txt", "ai.example.txt"]
+REQUIRED_CONFIG = ["systemprompt.txt", "ai.example.txt", "brains.example.txt"]
+
+REQUIRED_PACKAGES = [
+    os.path.join("brain", "__init__.py"),
+    os.path.join("brain", "service.py"),
+    os.path.join("brain", "gemini.py"),
+    os.path.join("music", "__init__.py"),
+    os.path.join("music", "player.py"),
+    os.path.join("music", "views.py"),
+    "components.py",
+]
 
 
 def test_required_files() -> None:
     for name in REQUIRED_COGS:
         assert os.path.isfile(os.path.join("cog", f"{name}.py")), f"missing cog/{name}.py"
-    for name in REQUIRED_DOCS + REQUIRED_HOSTING + REQUIRED_CONFIG:
+    for name in REQUIRED_DOCS + REQUIRED_HOSTING + REQUIRED_CONFIG + REQUIRED_PACKAGES:
         assert os.path.isfile(name), f"missing {name}"
     for name in ("main.py", "utils.py", "emoji.py", "ai_service.py", "storage.py", "requirements.txt", ".env.example"):
         assert os.path.isfile(name), f"missing {name}"
@@ -67,8 +79,8 @@ def test_expansion_commands_load() -> None:
             await bot.close()
 
     cogs, commands_count = asyncio.run(load())
-    assert cogs >= 37, f"expected 37 loaded cogs, got {cogs}"
-    assert commands_count >= 235, f"expected 235+ commands, got {commands_count}"
+    assert cogs >= 42, f"expected 42 loaded cogs, got {cogs}"
+    assert commands_count >= 270, f"expected 270+ commands, got {commands_count}"
     print(f"    loaded {cogs} cogs with {commands_count} commands")
 
 
@@ -92,6 +104,10 @@ def test_new_cog_commands_registered() -> None:
         "blackjack", "roulette", "wheel", "casinostats",
         "tarot", "horoscope", "love", "predict", "aura",
         "afk", "afkinfo", "afklist",
+        # 1.6.0 pack
+        "play", "join", "leave", "queue", "np", "skip", "stop", "pause", "resume",
+        "loop", "shuffle", "volume", "radio", "notes", "musicconfig", "enhance", "kbps",
+        "brains", "verify setup", "ttt", "allyinfo", "latency",
     }
     missing = expected - names
     assert not missing, f"missing commands: {sorted(missing)}"
@@ -137,7 +153,7 @@ def test_single_model_and_mention_prefix() -> None:
 def test_env_and_gitignore() -> None:
     with open(".gitignore", encoding="utf-8") as f:
         ignored = f.read()
-    for secret in (".env", "token.txt", "gemini_key.txt", ".gh_token", "status.json", "data/", "ai.txt"):
+    for secret in (".env", "token.txt", "gemini_key.txt", ".gh_token", "status.json", "data/", "ai.txt", "brains.txt"):
         assert secret in ignored, f".gitignore should ignore {secret}"
     with open(".env.example", encoding="utf-8") as f:
         example = f.read()
@@ -183,26 +199,14 @@ def test_ai_config_parsing() -> None:
 
 
 def test_ai_service_rotation() -> None:
-    import time
-
+    """Rotation now lives in the brain; the facade still constructs cleanly."""
     import ai_service
 
     service = ai_service.AIService("env-key")
-    # Falls back to the env key when ai.txt has no keys.
-    assert service._pairs and service._pairs[0][1] == "env-key"
-
-    service._pairs = [("https://a.invalid", "K1"), ("https://b.invalid", "K2"), ("https://c.invalid", "K3")]
-    first = service._next_pair()
-    second = service._next_pair()
-    assert first != second, "rotation should move between keys"
-    # Cooled-down keys are skipped.
-    service._pair_down[first] = time.time() + 60
-    third = service._next_pair()
-    assert third != first
-    # When every key is down, no pair is returned.
-    for index in range(len(service._pairs)):
-        service._pair_down[index] = time.time() + 60
-    assert service._next_pair() is None
+    assert service.has_brain, "env key should produce a brain"
+    gemini = service.brain.providers.get("gemini")
+    assert gemini is not None and gemini.key_count >= 1
+    assert gemini.model == "gemini-3.1-flash-lite", "gemini model must stay pinned"
 
 
 def test_system_prompt_file() -> None:

@@ -19,7 +19,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Dependencies: `discord.py`, `google-genai`, `aiohttp`, `python-dotenv`.
+Dependencies: `discord.py[voice]` (2.7+), `davey` (voice encryption), `google-genai`, `aiohttp`, `python-dotenv`, plus the music stack `yt-dlp`, `imageio-ffmpeg` (bundles the ffmpeg binary) and `psutil`.
 
 ## 3. Discord Developer Portal setup
 
@@ -87,10 +87,18 @@ Edit `systemprompt.txt` to change how Ally talks in AI chat. Lines starting with
 
 `main.py` and `start.sh` re-exec with `.venv/bin/python` when it exists, so plain `python3 main.py` works too.
 
-## 8. Verify
+## 8. (Optional) Configure `brains.txt` — six AI providers
 
-- Bot log shows `Logged in as Ally#...` and each `Loaded cog: ...` line (37 cogs / 240 commands).
-- In Discord: `!ping`, `!help`, `!daily`, `!tarot`.
+Copy `brains.example.txt` to `brains.txt` and add keys for any of **Gemini,
+ChatGPT, Anthropic, Groq, OpenRouter, Kimi**. Ally routes around dead/quota'd
+keys automatically (`Priority:` sets the fallback order). Gitignored like
+`ai.txt`. Full guide: `docs/BRAIN.md`.
+
+## 9. Verify
+
+- Bot log shows `Logged in as Ally#...` and each `Loaded cog: ...` line (42 cogs / 274 commands).
+- In Discord: `!ping`, `!help`, `!daily`, `!tarot`, `!brains`.
+- Music check (needs a voice channel): `!play lofi` — the first run downloads via yt-dlp and converts with the bundled ffmpeg (`imageio-ffmpeg`).
 - Run offline checks (no token needed):
   ```bash
   make test

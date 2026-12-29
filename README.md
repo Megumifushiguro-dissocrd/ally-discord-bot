@@ -2,10 +2,12 @@
 
 **Made by Neel Madanlal**
 
-Ally is a multi-feature Discord bot with AI chat, AI tasks, moderation, an in-Discord economy, casino games, fortune telling and 240 commands across 37 cogs — every one styled with rich gradient embeds and usable by prefix **or** by @mention.
+Ally is a multi-feature Discord bot with a six-provider AI brain, full music streaming, moderation, an in-Discord economy, casino games, fortune telling and 274 commands across 42 cogs — every one styled with rich gradient embeds and **Components v2 buttons**, usable by prefix **or** by @mention.
 
-- **37 cogs · 240 commands** — one of the most feature-packed Discord bots you can self-host
+- **42 cogs · 274 commands** — one of the most feature-packed Discord bots you can self-host
 - **Made by Neel Madanlal** — credit baked into every default embed footer
+- **The AI Brain:** Gemini + **ChatGPT, Anthropic, Groq, OpenRouter, Kimi** keys in `brains.txt` with priority routing, per-key failover, response cache, conversation memory and safety filtering
+- **Music done right:** YouTube → **.opus at your voice channel's bitrate** → enhancement filters → davey-encrypted playback, with button-controlled now-playing cards
 - **AI everywhere:** chat by mention/reply/`!ask`, `@Ally task <request>` AI tasks with permission-checked execution, and 14 AI tool commands
 - **Multi-key AI (`ai.txt`):** 4 endpoint blocks × 11 API-key slots with automatic rotation, failover and quota cooldowns — delete any slot you don't use
 - **Editable personality (`systemprompt.txt`):** change how Ally talks without restarting
@@ -19,6 +21,7 @@ Ally is a multi-feature Discord bot with AI chat, AI tasks, moderation, an in-Di
 
 ## Table of contents
 
+- [What's new in 1.6.0](#whats-new-in-160)
 - [What's new in 1.5.0](#whats-new-in-150)
 - [Feature tour](#feature-tour)
 - [Cogs at a glance](#cogs-at-a-glance)
@@ -40,6 +43,17 @@ Ally is a multi-feature Discord bot with AI chat, AI tasks, moderation, an in-Di
 
 ---
 
+## What's new in 1.6.0
+
+- **The AI Brain (`brain/`)** — six providers in one interface: **Gemini, ChatGPT (OpenAI), Anthropic (Claude), Groq, OpenRouter, Kimi (Moonshot)**. Put keys in `brains.txt` (provider sections × 11 slots + `Priority:` order), and Ally routes around dead/quota'd keys automatically. Response cache, per-user conversation memory and secret-redacting safety filtering included. `!brains` shows a live v2 panel with **Test keys** buttons.
+- **Music (`music/` + 23 commands)** — the exact requested pipeline: **yt-dlp requests the song from YouTube → kbps set from the voice channel → ffmpeg enhancement (soft/loud/bass/nightcore/vapor/crystal) → discord.py 2.7 `FFmpegOpusAudio` over davey-encrypted voice**. Already-opus sources stream-copy with zero quality loss. Radio stations, autoplay mixes, chiptune `!notes`, 24/7 mode, DJ roles.
+- **Components v2 UI** — now-playing cards, search pickers, queue pagers, confirmations, the brain panel, verification panels and tic-tac-toe all use discord.py 2.7's `LayoutView` containers with nested buttons (see [`docs/COMPONENTS.md`](docs/COMPONENTS.md)).
+- **New cogs:** Verify (button verification), TicTacToe (3×3 button game), System (`!allyinfo` psutil host card), Brains (provider panel).
+- **Stack upgraded:** `discord.py[voice]>=2.7` (2.7.1), `davey 0.1.7`, `yt-dlp`, `psutil`, `imageio-ffmpeg` (bundled ffmpeg — no system install).
+- **Tests:** +23 offline tests for the brain and music stacks (44 total across four suites).
+
+---
+
 ## What's new in 1.5.0
 
 - **`ai.txt` multi-endpoint configuration** — up to 4 endpoints and 44 API keys with round-robin rotation; a quota-killed key is cooled down and the next one takes over automatically.
@@ -55,10 +69,16 @@ Ally is a multi-feature Discord bot with AI chat, AI tasks, moderation, an in-Di
 ## Feature tour
 
 ### AI
-- **Chat** — mention Ally, reply to one of its messages, or use `!ask <question>`. Long answers split into styled embeds.
+- **Chat** — mention Ally, reply to one of its messages, or use `!ask <question>`. Long answers split into styled embeds. Conversation memory keeps short-term context.
 - **AI Tasks** — `@Ally task <plain English>` (alias `!aitask`): the AI plans ONE allowlisted action (ban, kick, timeout, warn, purge, slowmode, lock/unlock, roles, dm, say, poll…), Ally then re-checks real permissions and role hierarchy before executing, and mirrors moderation actions to the ModLog.
 - **AI Tools (14)** — `summarize`, `translate`, `explain`, `rewrite`, `grammar`, `story`, `poem`, `slogan`, `namegen`, `recipe`, `idea`, `study`, `email`, `code`.
+- **The AI Brain** — six providers (**Gemini, ChatGPT, Anthropic, Groq, OpenRouter, Kimi**) in `brains.txt` with priority routing, per-key failover, response cache and safety filtering. `!brains` opens a live v2 panel with Test-keys buttons.
 - **Limits & failover** — per-user minute/daily limits, concurrency cap, retries, per-key quota cooldowns and clear "AI API is not working" pings.
+
+### Music & Voice *(new in 1.6.0)*
+- **The pipeline:** yt-dlp requests the song from YouTube (opus-preferred) → encode **kbps matched to your voice channel** → enhancement filters (soft/loud/bass/nightcore/vapor/crystal) → `FFmpegOpusAudio` playback over **davey-encrypted** voice (discord.py 2.7).
+- **Button-controlled everything:** now-playing card (⏯ ⏭ 🔁 🔀 🧾 ⏹), numbered search picker, ◀ ▶ queue pager, ✅/❌ confirmations — all Components v2 containers.
+- **More ways to play:** internet radio (built-in stations or any stream URL), autoplay related-track mixes, chiptune `!notes C4:1 E4:1`, 24/7 mode, DJ roles, idle auto-leave, `!kbps` override, per-server settings.
 
 ### Moderation & staff
 - Ban / unban / banlist, kick, timeout / untimeout, warn system, purge, slowmode, AutoMod (invites + bad words).
@@ -121,12 +141,17 @@ Ally is a multi-feature Discord bot with AI chat, AI tasks, moderation, an in-Di
 | Economy | `Economy` | 14 |
 | Casino & Games | `Casino` | 4 |
 | Oracle & Mysticism | `Oracle` | 5 |
+| Tic-Tac-Toe | `TicTacToe` | 1 |
 | AFK Status | `AFK` | 3 |
+| Music & Playback | `Music` | 23 |
+| AI Brain Panel | `Brains` | 4 |
+| Verification | `Verify` | 4 |
 | Utility | `Utility` | 5 |
 | Server Insight | `ServerTools` | 14 |
 | Member Profiles | `Profile` | 11 |
 | Tools & Text Utilities | `Tools` | 21 |
 | Server Admin | `Admin` | 15 |
+| System & Host Stats | `System` | 2 |
 | Help | `Help` | 1 |
 
 Full details: [`docs/COMMANDS.md`](docs/COMMANDS.md)
@@ -204,6 +229,31 @@ How it works:
 - **Security:** `ai.txt` is gitignored — your keys are never committed. A blank template ships as `ai.example.txt`.
 - The AI model stays `gemini-3.1-flash-lite` on every endpoint.
 
+### `brains.txt` — six-provider AI keys *(new in 1.6.0)*
+
+```bash
+cp brains.example.txt brains.txt
+```
+
+```ini
+Priority: gemini, chatgpt, groq, anthropic, openrouter, kimi
+
+Gemini:
+api: AIzaSy-your-key
+
+ChatGPT:
+api: sk-your-key
+
+Anthropic:
+api: sk-ant-your-key
+```
+
+- Provider sections (`Gemini:`, `ChatGPT:`, `Anthropic:`, `Groq:`, `OpenRouter:`, `Kimi:`) each accept **11 key slots** — delete or leave empty what you don't use.
+- `Priority:` sets the fallback order; a quota-killed key/provider cools down and the next one takes over instantly.
+- Optional per provider: `model:` (override; Gemini stays pinned to `gemini-3.1-flash-lite`) and `url:` (custom base URL/proxy).
+- Gemini keys from `ai.txt` and `brains.txt` are **merged**; `GEMINI_API_KEY` still works as a last-resort fallback.
+- Gitignored like `ai.txt` — keys never get committed. Full guide: [`docs/BRAIN.md`](docs/BRAIN.md).
+
 ### `systemprompt.txt` — personality
 
 Plain text, hot-reloaded (no restart needed). Lines starting with `#` are comments. This file controls Ally's chat personality (`!ask`, mentions, replies); AI Tasks and AI Tools keep their own strict prompts so automation stays reliable.
@@ -275,6 +325,40 @@ All bets use your economy wallet (min 100, max 5,000; wheel min 50).
 
 ---
 
+## Music guide
+
+```text
+!play lofi hip hop                 → button picker with the top 5 results
+!play https://youtu.be/…           → direct URL
+!radio groovesalad                 → built-in internet radio station
+!radio https://example.com/x.mp3   → any stream URL
+!notes C4:1 E4:1 G4:2 rest:1       → chiptune melody
+!enhance nightcore                 → pick an enhancement preset
+!kbps auto                         → follow the voice channel bitrate (or lock 24–384)
+!np                                → now-playing card with ⏯ ⏭ 🔁 🔀 🧾 ⏹ buttons
+!queue                             → paginated queue with ◀ ▶ buttons
+!247 on / !dj @role / !autoplay on → server settings
+```
+
+How the audio pipeline works (request → kbps → enhance → play) is documented in
+[`docs/MUSIC.md`](docs/MUSIC.md). ffmpeg comes bundled via `imageio-ffmpeg` —
+nothing to install separately.
+
+## AI Brain guide
+
+| Command | What it does |
+|---|---|
+| `!brains` | v2 panel: providers, keys, models, health, stats + **Test keys / Refresh / Clear cache** buttons |
+| `!brain test <provider>` | Live-tests every key of Gemini/ChatGPT/Anthropic/Groq/OpenRouter/Kimi |
+| `!brain models` | Which model each provider uses |
+| `!brain safety <on\|off\|list\|add\|remove>` | Blocklist + secret-redaction controls |
+
+Every AI response passes through the safety layer: API-key-shaped strings are
+redacted before they can ever reach a chat channel. Details:
+[`docs/BRAIN.md`](docs/BRAIN.md).
+
+---
+
 ## Mention commands
 
 Every command works with a mention, thanks to `strip_after_prefix`:
@@ -295,18 +379,37 @@ Per-server custom prefixes are supported too: `!setprefix ?` then `?ban @user`.
 
 ```text
 ally-discord-bot/
-├── main.py              # bot entry: prefixes, cogs, presence, error handling
-├── ai_service.py        # shared AI service: ai.txt rotation, limits, systemprompt, error pings
-├── ai.txt               # your endpoints + keys (gitignored — never commit!)
-├── ai.example.txt       # blank template for ai.txt
+├── main.py              # bot entry: prefixes, 42 cogs, presence, error handling
+├── ai_service.py        # facade: per-user limits + safety + error pings → BrainService
+├── brain/               # THE AI BRAIN (18 modules)
+│   ├── service.py       #   routing, cache, memory, failover orchestration
+│   ├── router.py        #   priority + round-robin key selection
+│   ├── health.py        #   per-key quota cooldowns
+│   ├── gemini.py        #   Gemini (pinned gemini-3.1-flash-lite) + ai.txt merge
+│   ├── openai_compat.py #   shared OpenAI-style REST client
+│   ├── openai.py anthropic.py groq.py openrouter.py kimi.py
+│   ├── config.py        #   ai.txt + brains.txt + systemprompt.txt parsing
+│   └── cache.py memory.py safety.py stats.py prompts... registry.py errors.py base.py
+├── music/               # MUSIC STACK (15 modules)
+│   ├── downloader.py    #   yt-dlp search + .opus download
+│   ├── encoder.py       #   VC-matched kbps + enhancement → .opus
+│   ├── enhance.py       #   filter-chain presets
+│   ├── player.py        #   voice connection + queue playback loop
+│   ├── views.py         #   Components v2 cards (np/search/queue/confirm)
+│   └── queue.py state.py radio.py notes.py autoplay.py ffmpeg.py controls.py history.py errors.py models.py
+├── components.py        # shared v2 LayoutView builders + safe_send fallback
+├── ai.txt               # your Gemini endpoints + keys (gitignored — never commit!)
+├── brains.txt           # your six-provider keys (gitignored)
+├── ai.example.txt       # blank ai.txt template
+├── brains.example.txt   # blank brains.txt template
 ├── systemprompt.txt     # Ally's personality (hot-reloaded)
 ├── emoji.py             # EVERY emoji used by the bot, in one file
 ├── utils.py             # embed builders, palette, durations, hierarchy checks
 ├── storage.py           # atomic JSON storage under data/ (gitignored)
 ├── start.sh             # one-command launcher
-├── cog/                 # 37 cogs (ai, moderation, economy, casino, oracle, afk, …)
-├── tests/               # offline test suites (no token needed)
-├── docs/                # SETUP, COMMANDS, ARCHITECTURE, HOSTING guides
+├── cog/                 # 42 cogs (ai, moderation, music, economy, casino, brains, verify, …)
+├── tests/               # offline test suites — 44 tests, no token/network needed
+├── docs/                # SETUP, COMMANDS, BRAIN, MUSIC, COMPONENTS, ARCHITECTURE, HOSTING
 ├── Dockerfile           # container build (bot only)
 ├── docker-compose.yml
 ├── Procfile             # for platform hosts
@@ -340,6 +443,10 @@ On hosting platforms use the `Procfile` (`bot: python3 main.py`) or the Dockerfi
 | Welcome/afk/member features silent | Enable **Server Members Intent** as well |
 | `blackjack` buttons do nothing after a while | Views time out after 3 minutes — start a new hand |
 | Economy says "Not enough coins" | `daily`, `work` or `crime` first — or ask an admin for `economy add` |
+| Music won't start / "Can't play" | Check the bot has **Connect + Speak** in your VC and you're in the same channel |
+| Music download fails | YouTube changes often — `pip install -U yt-dlp` inside `.venv`, then restart |
+| No sound but track "plays" | `!volume` applies from the next track; pure-opus passthrough keeps original volume |
+| `!brains` says no brain | Fill `brains.txt` (or `ai.txt`) and restart — keys are read at startup |
 
 ---
 

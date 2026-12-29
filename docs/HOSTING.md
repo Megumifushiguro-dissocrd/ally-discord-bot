@@ -11,7 +11,7 @@ Your secrets (`token.txt`, `.env`, `ai.txt`) are gitignored — add them on the 
 | Secret | Where |
 |---|---|
 | Discord token | `.env` → `TOKEN="..."` (or `token.txt`) |
-| AI keys | `ai.txt` (recommended: multiple keys) or `.env` → `GEMINI_API_KEY` |
+| AI keys | `ai.txt` (Gemini endpoints) and/or `brains.txt` (six providers) — or `.env` → `GEMINI_API_KEY` |
 | Personality | `systemprompt.txt` (optional, ships with a default) |
 
 ## Run command
@@ -30,8 +30,12 @@ or directly `python3 main.py`. The launcher re-execs with `.venv/bin/python` whe
   volumes:
     - ./data:/app/data
     - ./ai.txt:/app/ai.txt:ro
+    - ./brains.txt:/app/brains.txt:ro
     - ./systemprompt.txt:/app/systemprompt.txt:ro
   ```
+  The image is larger than a text-only bot because `imageio-ffmpeg` bundles the
+  ffmpeg binary (music) and `davey` ships a native voice-encryption wheel — both
+  are required for `!play` and encrypted voice.
 - **Phone / Termux-style environments:** works fine — Ally is one process and uses little memory. Avoid running multiple copies; Discord rejects two live gateways for one token.
 - **Restart policy:** use the platform's auto-restart (or `restart: unless-stopped` in compose). Ally writes runtime state atomically to `data/`, so restarts are safe.
 - **Intents:** enable Message Content and Server Members intents in the Discord Developer Portal regardless of host.

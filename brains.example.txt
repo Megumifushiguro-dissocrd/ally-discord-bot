@@ -1,0 +1,101 @@
+# ============================================================================
+#  Ally Brain — multi-provider AI keys (brains.txt)
+# ============================================================================
+#  Copy this file to brains.txt and fill in the keys you have.
+#  Ally supports SIX providers; add as many as you like:
+#
+#      Gemini  (Google)      ChatGPT (OpenAI)     Anthropic (Claude)
+#      Groq                  OpenRouter           Kimi (Moonshot AI)
+#
+#  * Each provider block accepts 11 key slots: api, api1 ... api9, api0.
+#  * Delete or leave empty any slot you don't use — empty lines are skipped.
+#  * "Priority:" controls which provider is tried first (fallback chain).
+#  * Optional per provider:  model: <model-id>   and   url: <base-url>
+#  * brains.txt is gitignored — your keys are never uploaded.
+#  * The Gemini model stays gemini-3.1-flash-lite (pinned, not overridable).
+#  * Gemini keys may also live in ai.txt (Endpoint blocks) — both are merged.
+# ============================================================================
+
+Priority: gemini, chatgpt, groq, anthropic, openrouter, kimi
+
+Gemini:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+ChatGPT:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+Anthropic:
+# model: claude-3-5-haiku-latest
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+Groq:
+# model: llama-3.3-70b-versatile
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+OpenRouter:
+# model: meta-llama/llama-3.3-70b-instruct
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+Kimi:
+# model: moonshot-v1-8k
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:

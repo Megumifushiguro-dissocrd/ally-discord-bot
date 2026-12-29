@@ -1,34 +1,40 @@
 # Architecture
 
-Ally is a single-process Discord bot (**Made by Neel Madanlal**). Version 1.5.0 removed the web dashboard entirely and added multi-endpoint AI configuration (`ai.txt`), a hot-reloaded personality file (`systemprompt.txt`), four new cogs and fully centralized emojis — growing the bot to **37 cogs / 240 commands**.
+Ally is a single-process Discord bot (**Made by Neel Madanlal**). Version 1.5.0 removed the web dashboard entirely and added multi-endpoint AI configuration (`ai.txt`) plus a hot-reloaded personality (`systemprompt.txt`). Version 1.6.0 added the six-provider **AI brain** (`brain/`, `brains.txt`), the **music stack** (`music/`: YouTube → .opus at voice-channel bitrate with enhancement + davey-encrypted playback), **Components v2** UI (`LayoutView` cards/buttons everywhere), and four more cogs — growing the bot to **42 cogs / 274 commands**.
 
 ## High-level flow
 
 ```text
 Discord Gateway ──► main.py (Ally commands.Bot)
                         │ prefixes: per-guild, default and @mention (strip_after_prefix)
-                        │ loads 37 cog/* extensions via setup_hook()
+                        │ loads 42 cog/* extensions via setup_hook()
                         │ rotates presence every 15s (Playing/Watching/Listening/Streaming)
                         │
-                        ▼
-             ai_service.py (shared AIService)
-                        │ model: gemini-3.1-flash-lite only
-                        │ credentials: ai.txt → up to 4 endpoints × 11 keys
-                        │   round-robin rotation, per-key quota cooldown, failover
-                        │ personality: systemprompt.txt (mtime-cached, hot reload)
-                        │ per-user minute + daily limits, concurrency semaphore,
-                        │ retries, stats and send_ai_error() user pings
-                        │
-                        ├── cog/ai.py       (mention/reply/!ask chat)
-                        ├── cog/ai_tasks.py (@Ally task planner + safe executor)
-                        └── cog/ai_tools.py (14 AI writing/study/coding commands)
-                        │
-                        ▼
+        ┌───────────────┴────────────────────────────┐
+        ▼                                            ▼
+ ai_service.py (facade)                       cog/music.py + music/ stack
+   per-user limits, safety,                     yt-dlp → .opus @ VC kbps →
+   send_ai_error() pings                        enhance → FFmpegOpusAudio
+        │                                            │ (davey-encrypted voice,
+        ▼                                            ▼  v2 button cards)
+ brain/ (BrainService)                       storage.py + data/music_cache/
+   brains.txt: 6 providers × 11 keys
+   ai.txt: Gemini endpoints × 11 keys
+   systemprompt.txt personality
+   cache → router → health → providers
+   (gemini/openai/anthropic/groq/
+    openrouter/kimi)
+        │
+        ├── cog/ai.py       (mention/reply/!ask chat + memory)
+        ├── cog/ai_tasks.py (@Ally task planner + safe executor)
+        └── cog/ai_tools.py (14 AI writing/study/coding commands)
+        │
+        ▼
    storage.py (data/*.json, atomic writes) ◄── cogs: economy, casino, modlog,
                         │                        tags, starboard, leveling,
-                        │                        community, afk, …
+                        │                        community, afk, music, verify…
                         ▼
-                   Discord responses (rich gradient embeds, buttons, listeners)
+        Discord responses (rich embeds + Components v2 cards/buttons)
 ```
 
 ## Bot process — `main.py`
@@ -42,7 +48,7 @@ Discord Gateway ──► main.py (Ally commands.Bot)
 - **Error handler:** converts command errors into styled embeds; missing-argument hints use the server's custom prefix.
 - **No status writer:** the dashboard/status.json loop was removed in 1.5.0 (Discord-only bot, fewer resources).
 
-### Cogs (37)
+### Cogs (42)
 
 | Cog | File | Responsibility |
 |---|---|---|
@@ -83,10 +89,22 @@ Discord Gateway ──► main.py (Ally commands.Bot)
 | **Casino** | `cog/casino.py` | Interactive `blackjack` (Hit/Stand/Double buttons, dealer AI, 3:2 naturals), `roulette` (European wheel), `wheel` fortune multipliers, `casinostats`; bets play with economy coins |
 | **Oracle** | `cog/oracle.py` | `tarot` (22 Major Arcana, upright/reversed), daily `horoscope` for 12 signs, `love` compatibility, `predict`, `aura` |
 | **AFK** | `cog/afk.py` | `afk [reason]` set/clear, auto-reply when mentioned/replied (per-pair cooldown), auto-clear on return, `afkinfo`, `afklist` |
+| **Music** | `cog/music.py` | 23 commands over the `music/` stack: play/search picker, np card, queue pager, loop/shuffle/volume, radio, autoplay, chiptune notes, 24/7, DJ role, enhance presets, kbps control |
+| **Brains** | `cog/brains.py` | `!brains` v2 panel (provider health + Test/Refresh/Clear-cache buttons), `!brain test/models/safety` |
+| **Verify** | `cog/verify.py` | Button verification panels (persistent v2 button, role hierarchy + permission safety, resend/status/disable) |
+| **TicTacToe** | `cog/tictactoe.py` | 3×3 button game: turns, win/draw detection, rematch, timeouts |
+| **System** | `cog/system.py` | `!allyinfo` v2 card with psutil host vitals + Refresh; `!latency` |
 
 ### Shared modules
 
-- `ai_service.py` — the single AI gateway:
+- `brain/` — the multi-provider AI layer (1.6.0):
+  - `config.py` parses **ai.txt** (Gemini endpoint blocks) **and brains.txt** (six provider sections × 11 key slots, `Priority:` order, `model:`/`url:` overrides) **and systemprompt.txt** (mtime-cached).
+  - `service.py::BrainService.complete()` — cache lookup → `router.next()` healthiest (provider, key) → provider call → `safety.apply()` redaction → memory write → stats. Quota errors cool one key and fail over; total exhaustion raises `BrainQuota` (the facade turns it into the user ping).
+  - Providers: `gemini.py` (pinned `gemini-3.1-flash-lite`, merges ai.txt + brains.txt + env keys), `openai_compat.py` (shared OpenAI-style REST base) with `openai.py`, `groq.py`, `openrouter.py`, `kimi.py`; `anthropic.py` speaks `/v1/messages`.
+  - Support: `router.py` (priority + rotation), `health.py` (per-key cooldowns), `cache.py` (TTL LRU, never caches JSON mode), `memory.py` (per-user conversation context), `safety.py` (secret redaction + blocklists), `stats.py`, `errors.py`, `registry.py`, `base.py`.
+- `music/` — the music stack (1.6.0): `downloader.py` (yt-dlp search/download, opus-preferred), `encoder.py` (VC-matched kbps + enhancement → .opus, copy-passthrough for untouched opus), `enhance.py` (filter-chain presets), `player.py` (GuildPlayer: connect, `FFmpegOpusAudio` + `after` chaining, idle disconnect), `queue.py` (loop modes, shuffle, paging), `views.py` (Components v2 cards), `state.py` (data/music.json), `radio.py`, `autoplay.py` (YouTube mixes), `notes.py` (pure-Python chiptune synth), `controls.py` (DJ/VC permissions), `ffmpeg.py` (imageio-ffmpeg resolution), `history.py`, `models.py`, `errors.py`.
+- `components.py` — shared Components v2 builders (`card`, `section`, `button`, `safe_send`/`safe_edit` fallbacks) used by brains/verify/system cogs; music has its own richer views.
+- `ai_service.py` — the single AI gateway facade:
   - `load_ai_endpoints()` parses `ai.txt` (`Endpoint:`/`2Endpoint:`/`3Endpoint:`/`4Endpoint:` blocks; `api`, `api1`…`api9`, `api0` key slots; `#` comments; empty slots skipped).
   - Requests rotate round-robin over (endpoint, key) pairs; quota/rate-limit errors cool a pair down for `AI_QUOTA_COOLDOWN` and fail over to the next; when every pair is down, users get the "AI API is not working" ping.
   - `load_system_prompt()` reads `systemprompt.txt` (mtime-cached, comments stripped) and is the default system instruction for chat.
@@ -113,16 +131,20 @@ All writes are atomic (`.tmp` + `os.replace`).
 | File | Tracked? | Purpose |
 |---|---|---|
 | `.env` | no (gitignored) | TOKEN, PREFIX, optional GEMINI_API_KEY + AI tuning |
-| `ai.txt` | no (gitignored) | Live endpoints + API keys (4 blocks × 11 slots) |
+| `ai.txt` | no (gitignored) | Live Gemini endpoints + API keys (4 blocks × 11 slots) |
 | `ai.example.txt` | yes | Blank template documenting the ai.txt format |
+| `brains.txt` | no (gitignored) | Six-provider AI keys + priority + model/url overrides |
+| `brains.example.txt` | yes | Blank template documenting the brains.txt format |
 | `systemprompt.txt` | yes | Ally's chat personality (hot-reloaded) |
 | `token.txt`, `gemini_key.txt` | no (gitignored) | Legacy single-value fallbacks |
 
 ## Tests
 
-- `tests/test_utils.py` — embed helpers, durations, text splitting, AI limit pings, JSON parsing, safe evaluator, tempban retry.
-- `tests/test_project.py` — required files, full cog load (37 cogs / 235+ commands), new-cog command registry, mention/per-guild prefixes, single model, ai.txt parsing, key rotation/cooldown, system prompt loading, gitignore secrets, credit branding, file count (≥50).
-- Both run fully offline (no token, no network): `.venv/bin/python tests/...` or `make test`.
+- `tests/test_utils.py` (8) — embed helpers, durations, text splitting, AI limit pings, JSON parsing, safe evaluator, tempban retry.
+- `tests/test_brain.py` (11) — brains.txt parsing/priority, model pinning + overrides, router rotation/cooldowns, health windows, error classification, cache, safety redaction/blocklists, memory roundtrip, keyless service, env-key merge.
+- `tests/test_music.py` (12) — VC→kbps mapping, enhancement chains, queue/loop/shuffle/paging, notes parsing + WAV synth, radio resolution, URL detection, state roundtrip, Track model, **v2 view rendering incl. the 5-buttons-per-row rule**, ffmpeg availability.
+- `tests/test_project.py` (13) — required files/packages, full cog load (42 cogs / 270+ commands), command registry for all packs, mention/per-guild prefixes, single model, ai.txt parsing, brain rotation facade, system prompt, gitignore secrets, credit branding, file count (≥50).
+- All run fully offline (no token, no network): `.venv/bin/python tests/...` or `make test`.
 
 ## Adding a new cog
 
@@ -134,10 +156,12 @@ All writes are atomic (`.tmp` + `os.replace`).
 
 ## Design constraints
 
-- Only `gemini-3.1-flash-lite` is used for AI responses (no model fallback list).
-- All AI features go through `AIService` so limits, rotation, cooldowns and error pings are consistent.
+- Only `gemini-3.1-flash-lite` is used for Gemini responses (pinned — `model:` overrides for Gemini are ignored); other brain providers use their configured/default models.
+- All AI features go through `AIService` → `BrainService` so limits, rotation, cooldowns, caching, safety and error pings are consistent.
+- Music audio is always opus: request opus from YouTube, encode at the voice channel's kbps (24–384 clamp), enhance in the same ffmpeg pass, stream-copy untouched opus.
 - Discord-only since 1.5.0 — no web server, no open ports.
 - Every database/config write is atomic (`.tmp` + `os.replace`).
-- Secrets never leave the machine: `.env`, `ai.txt`, `token.txt` are gitignored and never logged.
-- AI Tasks never bypass Discord permissions or role hierarchy; only allowlisted actions can run.
+- Secrets never leave the machine: `.env`, `ai.txt`, `brains.txt`, `token.txt` are gitignored, docker-ignored and never logged; brain responses are secret-scrubbed before posting.
+- AI Tasks never bypass Discord permissions or role hierarchy; only allowlisted actions can run. Music controls enforce DJ/VC/ownership rules on every button.
+- Interactive UIs use Components v2 (`LayoutView`); remember Discord's 5-buttons-per-ActionRow limit (test-enforced).
 - Credit: default embed footer, AI embeds and docs say **Made by Neel Madanlal**.

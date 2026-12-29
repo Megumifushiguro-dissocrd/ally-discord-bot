@@ -9,6 +9,7 @@ gemini_api_key.txt
 status.json
 status.json.tmp
 ai.txt
+brains.txt
 data/
 gg.html
 AGENTS.md

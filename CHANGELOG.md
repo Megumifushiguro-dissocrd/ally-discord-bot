@@ -2,6 +2,34 @@
 
 All notable changes to Ally are documented here.
 
+## [1.6.0] — 2026-12-29
+
+### Added
+- **The AI Brain (`brain/` package, 18 modules):** six-provider AI layer — **Gemini, ChatGPT (OpenAI), Anthropic (Claude), Groq, OpenRouter and Kimi (Moonshot)** — configured through `brains.txt` (4 blocks × 11 key slots style: provider sections, `Priority:` fallback order, per-provider `model:`/`url:` overrides). Round-robin + priority routing, per-key quota cooldowns with automatic failover, response cache (TTL, never caches JSON mode), per-user conversation memory, output safety (secret redaction + guild blocklists) and live stats. Gemini stays pinned to `gemini-3.1-flash-lite`; env/`ai.txt` keys merge with brains.txt keys.
+- **Music system (`music/` package, 15 modules + `cog/music.py`, 23 commands):** the requested pipeline — **yt-dlp requests the song from YouTube (opus-preferred bestaudio) → encode kbps set from the voice channel's bitrate (auto, clamped 24–384, or `!kbps` lock) → enhancement filter chain (soft/loud/bass/nightcore/vapor/crystal/none) → play via discord.py 2.7 `FFmpegOpusAudio` over davey-encrypted voice**. Already-opus sources with no processing stream-copy (zero quality loss). Interactive **blackjack-style button UIs**: now-playing card (⏯ ⏭ 🔁 🔀 🧾 ⏹), numbered search picker, ◀ ▶ queue pager, ✅/❌ confirmations. Radio (built-in stations + any stream URL), autoplay via YouTube radio mixes, 24/7 mode, DJ role, chiptune `!notes` synthesiser, per-guild settings, idle disconnect, history.
+- **Components v2 UI (`discord.ui.LayoutView`):** Container/Section/TextDisplay/Thumbnail cards with nested buttons across music, brains, verification, tic-tac-toe and system cogs; shared builders + `safe_send` fallback in `components.py`; documented in `docs/COMPONENTS.md` (incl. the 5-buttons-per-row rule).
+- **Brains cog (4 commands):** `!brains` v2 panel with Test-keys/Refresh/Clear-cache buttons, `!brain test <provider>` live key probing, `!brain models`, `!brain safety` management.
+- **Verify cog (4 commands):** button-based human verification panels (persistent v2 button, role hierarchy + permission safety, resend/status/disable).
+- **TicTacToe cog:** full 3×3 button game with turn enforcement, win/draw detection, rematch and timeouts.
+- **System cog (2 commands):** `!allyinfo` v2 card with psutil host vitals (CPU/RAM/disk with progress bars) + bot stats and a Refresh button; `!latency` gateway+host ping.
+- **Dependencies:** `discord.py[voice]>=2.7` (2.7.1 in use), `davey>=0.1.7,<0.2`, `yt-dlp`, `psutil`, `imageio-ffmpeg` (bundled ffmpeg binary — no system install needed).
+- **New emoji sets** in `emoji.py` (music/voice, brain/providers, verification, games) and `E.LOOP`.
+- **Tests:** `tests/test_brain.py` (11 tests: config parsing, pinning, routing, cooldowns, classification, cache, safety, memory) and `tests/test_music.py` (12 tests: VC kbps, enhancement, queue/loop, notes synth, radio, state, v2 view rendering with the 5-button rule). Project tests updated to 42 cogs / 270+ commands.
+- **Docs:** `docs/BRAIN.md`, `docs/MUSIC.md`, `docs/COMPONENTS.md`; README/SETUP/HOSTING/ARCHITECTURE updated.
+
+### Changed
+- Bot expanded from 37 cogs / 240 commands to **42 cogs / 274 commands**.
+- `ai_service.py` is now a thin facade: per-user limits + safety + error pings in front of `BrainService`; all cogs keep the same `AIService.generate()` API (new optional `use_memory` for chat).
+- `utils/components.py` moved to top-level `components.py` (utils is a module, not a package) and re-exported through `utils` imports in cogs.
+- Music `leave` aliases changed (`disconnect` collided with ModPlus's voice command).
+- `requirements.txt` rebuilt around the voice/music stack.
+
+### Fixed
+- Search picker and music card violated Discord's 5-buttons-per-ActionRow limit (would crash at runtime) — split into multiple rows and locked in with a rendering test.
+- `BrainService` fallback key now always yields a working Gemini provider even when `brains.txt` is absent.
+- `GeminiProvider.keys` exposes the merged ai.txt + brains.txt + env key list.
+- Radio station matching normalises spaces/case ("Groove Salad" → groovesalad).
+
 ## [1.5.0] — 2026-12-29
 
 ### Added
