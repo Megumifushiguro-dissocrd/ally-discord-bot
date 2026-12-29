@@ -1,6 +1,6 @@
 # Ally — AI Discord Bot
 
-Ally is a multi-feature Discord bot powered by **Gemini 3.1 Flash Lite**, with a cog-based command system and a live local web dashboard.
+Ally is a multi-feature Discord bot powered by **Neel Madanlal**, with a cog-based command system and a live local web dashboard.
 
 - **33 cogs · 78 project files · 214 commands**
 - Prefix commands **and mention commands** — `@Ally ban @user spamming` works exactly like `!ban @user spamming`
