@@ -9,7 +9,7 @@ Ally is a multi-feature Discord bot powered by **Gemini 3.1 Flash Lite**, with a
 - Rotating presence (**Playing**, **Watching**, **Listening**, **Streaming**)
 - Consistent "insane" gradient embed styling from a central emoji module and embed helpers (progress bars, status cards, ribbons, thumbnails, rich fields)
 - Multi-page dashboard served locally from `dashboard.json` (`host`, `port`, `url`, `title`)
-- **Liquid Glass UI** — frosted glass surfaces, grain texture, specular highlights, aurora backdrop and motion across every page
+- **Clean UI** — calm dark surfaces, hairline borders, realistic shadows and subtle motion across every page
 
 ## Quick start
 

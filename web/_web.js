@@ -109,19 +109,5 @@
     setInterval(() => tick(callback), ms || 5000);
   }
 
-  // Pointer-following specular glow on glass cards (fine pointers only).
-  function enableSpotlight() {
-    if (!window.matchMedia || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    document.addEventListener("pointermove", (e) => {
-      const target = e.target && e.target.closest ? e.target.closest(".card, .srv, .cmd, .cfg-row") : null;
-      if (!target) return;
-      const r = target.getBoundingClientRect();
-      target.style.setProperty("--mx", (((e.clientX - r.left) / r.width) * 100).toFixed(1) + "%");
-      target.style.setProperty("--my", (((e.clientY - r.top) / r.height) * 100).toFixed(1) + "%");
-    }, { passive: true });
-  }
-
-  enableSpotlight();
-
   window.AllyWeb = { fetchStatus, fetchConfig, applyConfig, fmtUptime, num, inviteUrl, escapeHtml, setAvatar, start, tick, state };
 })();
