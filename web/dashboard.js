@@ -1,6 +1,8 @@
 /* Live dashboard: stats, cog chips and searchable command list. */
 (function () {
   let allCommands = [];
+  let lastKey = "";
+  let lastCogsKey = "";
   const esc = AllyWeb.escapeHtml;
 
   function renderCommands(filter) {
@@ -40,17 +42,23 @@
   AllyWeb.start(function (s) {
     const chips = document.getElementById("cogChips");
     if (chips) {
-      if (s.cogs && s.cogs.length) {
-        chips.innerHTML = s.cogs.map((c) => '<span class="cog-chip">' + esc(c) + "</span>").join("");
-      } else {
-        chips.innerHTML = '<span class="cog-chip">No cogs loaded</span>';
+      const cogs = s.cogs || [];
+      const key = JSON.stringify(cogs);
+      if (key !== lastCogsKey) {
+        lastCogsKey = key;
+        chips.innerHTML = cogs.length
+          ? cogs.map((c) => '<span class="cog-chip">' + esc(c) + "</span>").join("")
+          : '<span class="cog-chip">No cogs loaded</span>';
       }
     }
-    allCommands = s.commands || [];
-    const input = document.getElementById("cmdSearch");
-    if (input) renderCommands(input.value);
-    const pre = document.querySelector('[data-field="prefix"]');
-    if (pre && s.prefix) pre.textContent = s.prefix;
+    const commands = s.commands || [];
+    const key = JSON.stringify(commands);
+    if (key !== lastKey) {
+      lastKey = key;
+      allCommands = commands;
+      const input = document.getElementById("cmdSearch");
+      renderCommands(input ? input.value : "");
+    }
     document.querySelectorAll("[data-foot-status]").forEach((el) => {
       el.textContent = s.online ? "Ally is online" : "Ally is offline";
     });

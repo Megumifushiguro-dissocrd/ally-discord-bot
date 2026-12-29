@@ -17,7 +17,7 @@ Gemini API / web  ◄──── cog/ai.py (gemini-3.1-flash-lite + retries/fal
                                             │ /api/status, /api/config
                                             │ HTML pages + JS/CSS/SVG assets
                                             ▼
-                                         Browser (web/*.html, _web.js)
+                                         Browser (web/*.html, glass.css, _web.js)
 ```
 
 ## Bot process — `main.py`
@@ -82,12 +82,13 @@ Writes use a temp file plus `os.replace` for atomic updates.
 - `/api/status` reads `status.json` and marks `online: false` if `updated` is older than 35 seconds.
 - `/api/config` returns `dashboard.json` values (`host`, `port`, `url`, `title`).
 - HTML `_page` handler substitutes `{{TITLE}}` and `{{URL}}` if present.
-- Runs with `access_log=None` to reduce noise and CPU on phones/small hosts.
+- Serves `/glass.css` alongside the other assets and runs with `access_log=None` to reduce noise and CPU on phones/small hosts.
 
 ### Front-end assets — `web/`
 
-- `_web.html`, `features.html`, `commands.html`, `dashboard.html`, `servers.html`, `404.html` — linked pages sharing the same header/footer structure.
-- `_web.js` — injects the design system CSS, polls `/api/status`, loads `/api/config`, fills `data-field`, `data-config`, `data-invite` elements, marks the active nav link, exposes helpers (`escapeHtml`, `fmtUptime`, `num`, `inviteUrl`, `start`, `tick`).
+- `_web.html`, `features.html`, `commands.html`, `dashboard.html`, `servers.html`, `404.html` — linked pages sharing the same header/footer structure and the `/glass.css` stylesheet.
+- `glass.css` — Liquid Glass design system: frosted translucent surfaces, SVG grain texture, specular highlights, aurora/grid backdrop, pointer spotlight glow, rise/sheen animations, responsive layout and reduced-motion support.
+- `_web.js` — polls `/api/status`, loads `/api/config`, fills `data-field`, `data-config`, `data-invite` elements, marks the active nav link, tracks pointer spotlight, exposes helpers (`escapeHtml`, `fmtUptime`, `num`, `inviteUrl`, `start`, `tick`).
 - `home.js` — landing-page dynamic tweaks and footer status for static pages.
 - `dashboard.js` — live stats, cog chips, searchable command list.
 - `servers.js` — server cards and empty state with invite button.

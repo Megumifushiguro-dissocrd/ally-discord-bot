@@ -2,12 +2,13 @@
 
 Ally is a multi-feature Discord bot powered by **Gemini 3.1 Flash Lite**, with a cog-based command system and a live local web dashboard.
 
-- **20 cogs · 62 project files · 50 commands**
+- **20 cogs · 63 project files · 50 commands**
 - Prefix commands with rotating presence (**Playing**, **Watching**, **Listening**, **Streaming**)
 - AI chat: mention Ally, reply to it, or use `!ask`
 - Full moderation, community, utility and fun toolkits
 - Consistent "insane" embed styling from a central emoji module and embed helpers
 - Multi-page dashboard served locally from `dashboard.json` (`host`, `port`, `url`, `title`)
+- **Liquid Glass UI** — frosted glass surfaces, grain texture, specular highlights, aurora backdrop and motion across every page
 
 ## Quick start
 
@@ -81,9 +82,9 @@ Run `python3 web.py` and open the `url` from `dashboard.json` (default `http://1
 | Servers | `/servers` | Servers Ally is in, with icons and member counts |
 | Not found | any unknown path | Styled `404.html` |
 
-APIs and assets: `/api/status` (live bot status from `status.json`), `/api/config` (from `dashboard.json`), `/_web.js`, `/home.js`, `/dashboard.js`, `/servers.js`, `/commands.js`, `/favicon.svg`, `/logo.svg`, `/manifest.json`, `/robots.txt`.
+APIs and assets: `/api/status` (live bot status from `status.json`), `/api/config` (from `dashboard.json`), `/glass.css` (Liquid Glass design system), `/_web.js`, `/home.js`, `/dashboard.js`, `/servers.js`, `/commands.js`, `/favicon.svg`, `/logo.svg`, `/manifest.json`, `/robots.txt`.
 
-All pages share `web/_web.js` for styling, status polling and the header chrome, and link to each other.
+All pages share `web/glass.css` for the glass texture styling and `web/_web.js` for status polling and header chrome, and link to each other.
 
 ## Commands
 
@@ -111,7 +112,7 @@ docker-compose.yml   Compose service wiring
 Procfile             Process definitions for hosting panels
 Makefile             install / run / test / compile helpers
 cog/                 20 feature cogs (ai, ban, kick, timeout, dm, warn, welcome, ...)
-web/                 HTML pages, shared _web.js and page scripts, SVG icons
+web/                 HTML pages, glass.css, shared _web.js and page scripts, SVG icons
 docs/                Setup, commands, hosting and architecture guides
 tests/               Offline self-checks for helpers and project assets
 ```

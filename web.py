@@ -115,6 +115,7 @@ def build_app() -> web.Application:
     app.router.add_get("/404.html", _page("404.html"))
 
     assets = {
+        "/glass.css": ("glass.css", "text/css"),
         "/_web.js": ("_web.js", "application/javascript"),
         "/home.js": ("home.js", "application/javascript"),
         "/dashboard.js": ("dashboard.js", "application/javascript"),

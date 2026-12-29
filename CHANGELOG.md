@@ -2,6 +2,22 @@
 
 All notable changes to Ally are documented here.
 
+## [1.3.0] — 2026-12-29
+
+### Added
+- **Liquid Glass UI overhaul** in a new `web/glass.css` design system:
+  - Frosted translucent surfaces with specular top highlights and layered glass shadows on every card, bar, tile, chat window and control.
+  - SVG fractal-noise **grain texture** on the backdrop and glass surfaces.
+  - Animated aurora backdrop, fine grid mask and film-grain overlay.
+  - Floating glass header capsule with active glass-pill navigation.
+  - Pointer-following spotlight glow on cards, command rows, server cards and config rows (fine pointers only).
+  - Animated gradient hero text, sheen-sweeping buttons, staggered rise-in cards, custom scrollbar and selection colors.
+  - Full `prefers-reduced-motion` support and responsive glass navigation on mobile.
+- `dashboard.js` and `servers.js` now only re-render when data actually changes.
+
+### Changed
+- Styles moved out of `_web.js` into `web/glass.css` (63 tracked files).
+
 ## [1.2.0] — 2026-12-29
 
 ### Added

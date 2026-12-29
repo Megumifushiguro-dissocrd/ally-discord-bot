@@ -18,7 +18,7 @@ REQUIRED_COGS = [
 ]
 
 REQUIRED_WEB = [
-    "_web.html", "_web.js", "home.js", "features.html", "commands.html", "commands.js",
+    "glass.css", "_web.html", "_web.js", "home.js", "features.html", "commands.html", "commands.js",
     "dashboard.html", "dashboard.js", "servers.html", "servers.js", "404.html",
     "favicon.svg", "logo.svg", "manifest.json", "robots.txt",
 ]
@@ -50,7 +50,7 @@ def test_web_config_loader() -> None:
     assert cfg["host"] == web.HOST
     assert cfg["url"] == web.PUBLIC_URL
     assert web.APP is not None
-    for route in ("/api/status", "/api/config", "/commands", "/features", "/dashboard", "/servers", "/_web.js"):
+    for route in ("/api/status", "/api/config", "/commands", "/features", "/dashboard", "/servers", "/_web.js", "/glass.css"):
         assert route in {r.resource.canonical for r in web.APP.router.routes()}, f"missing route {route}"
 
 
