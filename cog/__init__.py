@@ -1,0 +1,1 @@
+"""Ally bot cogs package."""

@@ -1,24 +1,19 @@
 #!/usr/bin/env python3
-"""Discord bot: mention it with a question and it answers in an embed using Gemini.
+"""Ally — a multi-feature Discord bot powered by Gemini.
 
-Usage on Discord:
-    @Bot how far away is the moon?
+Run:  python3 main.py   (or ./main.py)
+This script automatically re-runs itself with the project's .venv.
 
-Setup:
-    1. Put your Discord bot token in the DISCORD_TOKEN environment variable
-       or in a file named token.txt next to this script.
-    2. Put your Gemini API key in the GEMINI_API_KEY environment variable
-       or in a file named gemini_key.txt next to this script.
-    3. In the Discord Developer Portal, enable the "Message Content Intent"
-       under Bot -> Privileged Gateway Intents.
-    4. Run: python3 main.py   (or ./main.py)
-       This script automatically re-runs itself with the project's .venv.
+Configuration lives in .env:
+    TOKEN="..."            Discord bot token
+    GEMINI_API_KEY="..."   Google Gemini API key
+    PREFIX="!"             Command prefix
 """
 
 import asyncio
 import json
+import math
 import os
-import re
 import sys
 import time
 
@@ -30,82 +25,146 @@ if os.path.exists(_VENV_PY) and os.path.abspath(sys.prefix) != os.path.abspath(_
 
 import aiohttp
 import discord
-from google import genai
-from google.genai import types
+from discord.ext import commands
+from dotenv import load_dotenv
 
-GEMINI_MODEL = "gemini-3.1-flash-lite"
-# Only the 3.1 model is used (no other fallbacks).
-GEMINI_FALLBACK_MODELS: tuple[str, ...] = ()
-AI_TIMEOUT = 20
-GEMINI_TOTAL_WAIT = 50  # keep retrying across the model list for at most this many seconds
-SYSTEM_PROMPT = (
-    "You are a friendly, helpful Discord bot. "
-    "Answer the user's question clearly and accurately, keeping it reasonably concise."
-)
-EMBED_COLOR = 0x5865F2
-MAX_EMBED_CHARS = 4000
-MAX_EMBEDS_PER_MESSAGE = 10
+import emoji as E
+from utils import error_embed, info_embed
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
-def load_gemini_key() -> str:
-    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        key = os.getenv(var, "").strip()
-        if key:
-            return key
-    base = os.path.dirname(os.path.abspath(__file__))
-    for name in ("gemini_key.txt", "gemini_api_key.txt"):
-        path = os.path.join(base, name)
-        if os.path.isfile(path):
-            with open(path, encoding="utf-8") as f:
-                key = f.read().strip()
-            if key:
-                return key
-    return ""
+MODEL = "gemini-3.1-flash-lite"
+STREAM_URL = os.getenv("STREAM_URL", "https://www.twitch.tv/ally")
+COG_NAMES = ["ai", "ban", "kick", "timeout", "dm", "warn", "welcome", "purge", "utility", "help"]
+PRESENCE_INTERVAL = 15
+
+PLACEHOLDER_VALUES = {"add your token", "add your gemini api key", "your token", "your api key", ""}
 
 
-def load_token() -> str:
-    token = os.getenv("DISCORD_TOKEN", "").strip()
-    if token:
-        return token
-    token_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "token.txt")
-    if os.path.isfile(token_path):
-        with open(token_path, encoding="utf-8") as f:
+def _env(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    return "" if value.lower() in PLACEHOLDER_VALUES or value.lower().startswith("add your") else value
+
+
+def _read_file(name: str) -> str:
+    path = os.path.join(BASE_DIR, name)
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
             return f.read().strip()
     return ""
 
 
-def split_text(text: str, size: int = MAX_EMBED_CHARS) -> list[str]:
-    """Split long answers on line/space boundaries so they fit in embeds."""
-    chunks = []
-    while len(text) > size:
-        cut = text.rfind("\n", 0, size)
-        if cut < size // 2:
-            cut = text.rfind(" ", 0, size)
-        if cut < size // 2:
-            cut = size
-        chunks.append(text[:cut].rstrip())
-        text = text[cut:].lstrip()
-    if text.strip():
-        chunks.append(text)
-    return chunks or ["(no answer)"]
+def load_token() -> str:
+    return _env("TOKEN") or _read_file("token.txt")
 
 
-class QuestionBot(discord.Client):
-    def __init__(self, gemini_api_key: str) -> None:
+def load_gemini_key() -> str:
+    return _env("GEMINI_API_KEY") or _env("GOOGLE_API_KEY") or _read_file("gemini_key.txt") or _read_file("gemini_api_key.txt")
+
+
+def load_prefix() -> str:
+    return _env("PREFIX") or "!"
+
+
+class Ally(commands.Bot):
+    def __init__(self, prefix: str, gemini_key: str) -> None:
         intents = discord.Intents.default()
         intents.message_content = True
-        super().__init__(intents=intents)
-        self.session: aiohttp.ClientSession | None = None
-        self.gemini = genai.Client(api_key=gemini_api_key)
+        intents.members = True  # needed for welcome messages
+        super().__init__(
+            command_prefix=prefix,
+            intents=intents,
+            help_command=None,
+            case_insensitive=True,
+            allowed_mentions=discord.AllowedMentions(everyone=False, users=True, roles=False, replied_user=False),
+        )
+        self.prefix = prefix
+        self.gemini_key = gemini_key
+        self.model = MODEL
         self.started_at = time.time()
+        self.session: aiohttp.ClientSession | None = None
         self._status_task: asyncio.Task | None = None
+        self._presence_task: asyncio.Task | None = None
+        self._presence_index = 0
 
+    # ---- setup / teardown -------------------------------------------------
     async def setup_hook(self) -> None:
         self.session = aiohttp.ClientSession()
+        for name in COG_NAMES:
+            try:
+                await self.load_extension(f"cog.{name}")
+                print(f"Loaded cog: {name}", flush=True)
+            except Exception as exc:
+                print(f"Failed to load cog {name}: {exc}", flush=True)
+        self._presence_task = asyncio.create_task(self._presence_loop())
         self._status_task = asyncio.create_task(self._status_loop())
 
+    async def close(self) -> None:
+        for task in (self._presence_task, self._status_task):
+            if task is not None:
+                task.cancel()
+        self.write_status(False)
+        if self.session is not None:
+            await self.session.close()
+        await super().close()
+
+    async def on_ready(self) -> None:
+        print(f"Logged in as {self.user} (id: {self.user.id})", flush=True)
+        self.write_status(True)
+
+    # ---- rotating activities ---------------------------------------------
+    def _next_activity(self) -> discord.Activity:
+        kind = self._presence_index % 4
+        self._presence_index += 1
+        servers = len(self.guilds)
+        if kind == 0:  # Playing
+            return discord.Activity(type=discord.ActivityType.playing, name=f"with {servers} server{'s' if servers != 1 else ''}")
+        if kind == 1:  # Watching
+            return discord.Activity(type=discord.ActivityType.watching, name="over the server")
+        if kind == 2:  # Listening
+            return discord.Activity(type=discord.ActivityType.listening, name=f"to your questions • {self.prefix}help")
+        return discord.Activity(type=discord.ActivityType.streaming, name="Ally • AI answers", url=STREAM_URL)
+
+    async def _presence_loop(self) -> None:
+        try:
+            while True:
+                if self.is_ready():
+                    try:
+                        await self.change_presence(status=discord.Status.online, activity=self._next_activity())
+                    except Exception as exc:
+                        print(f"Presence update failed: {exc}", flush=True)
+                await asyncio.sleep(PRESENCE_INTERVAL)
+        except asyncio.CancelledError:
+            pass
+
+    # ---- dashboard status -------------------------------------------------
     def write_status(self, online: bool = True) -> None:
         """Write live bot stats for the web dashboard (web.py)."""
+        all_commands = []
+        for top in self.commands:
+            if isinstance(top, commands.Group):
+                all_commands.extend(top.walk_commands())
+            else:
+                all_commands.append(top)
+        commands_list = [
+            {
+                "name": cmd.qualified_name,
+                "help": (cmd.help or "").split("\n")[0],
+                "usage": f"{self.prefix}{cmd.usage or cmd.qualified_name}",
+                "cog": cmd.cog_name or "",
+            }
+            for cmd in sorted(all_commands, key=lambda c: c.qualified_name)
+        ]
+        guilds = [
+            {
+                "id": g.id,
+                "name": g.name,
+                "members": g.member_count or 0,
+                "icon": g.icon.url if g.icon else "",
+            }
+            for g in sorted(self.guilds, key=lambda g: -(g.member_count or 0))
+        ]
         status = {
             "name": self.user.name if self.user else "Ally",
             "display_name": self.user.display_name if self.user else "Ally",
@@ -113,13 +172,18 @@ class QuestionBot(discord.Client):
             "avatar": self.user.display_avatar.url if self.user else "",
             "servers": len(self.guilds),
             "members": sum(g.member_count or 0 for g in self.guilds),
-            "latency_ms": round(self.latency * 1000) if self.latency else None,
+            "latency_ms": round(self.latency * 1000) if math.isfinite(self.latency) and self.latency > 0 else None,
             "uptime_s": int(time.time() - self.started_at),
-            "model": GEMINI_MODEL,
+            "model": self.model,
+            "prefix": self.prefix,
+            "commands_count": len(commands_list),
+            "commands": commands_list,
+            "cogs": sorted(self.cogs.keys()),
+            "guilds": guilds,
             "online": online,
             "updated": int(time.time()),
         }
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "status.json")
+        path = os.path.join(BASE_DIR, "status.json")
         try:
             tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -136,161 +200,38 @@ class QuestionBot(discord.Client):
         except asyncio.CancelledError:
             pass
 
-    async def close(self) -> None:
-        if self._status_task is not None:
-            self._status_task.cancel()
-        self.write_status(False)
-        if self.session is not None:
-            await self.session.close()
-        await super().close()
-
-    async def ask_ai(self, question: str) -> str:
-        """Ask Gemini (cycling through fallback Gemini 3 models on errors), then fall back to web lookups."""
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + GEMINI_TOTAL_WAIT
-        models = (GEMINI_MODEL, *GEMINI_FALLBACK_MODELS)
-        last_error = None
-        round_num = 0
-        while loop.time() < deadline:
-            round_num += 1
-            quota_exhausted = 0
-            for model in models:
-                if loop.time() >= deadline:
-                    break
-                try:
-                    response = await asyncio.wait_for(
-                        self.gemini.aio.models.generate_content(
-                            model=model,
-                            contents=question,
-                            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-                        ),
-                        timeout=AI_TIMEOUT,
-                    )
-                    answer = (response.text or "").strip()
-                    if answer:
-                        return answer
-                    raise RuntimeError("Gemini returned an empty answer")
-                except Exception as exc:  # overloaded / rate limited / timeout -> try next model
-                    last_error = exc
-                    if "RESOURCE_EXHAUSTED" in str(exc) or "exceeded your current quota" in str(exc):
-                        quota_exhausted += 1
-                    print(f"{model} round {round_num} failed: {exc}", flush=True)
-            if quota_exhausted >= len(models):
-                # Every model is out of daily quota; retrying won't help until tomorrow.
-                print("All Gemini models are out of quota; using web fallbacks.", flush=True)
-                break
-            if loop.time() < deadline:
-                await asyncio.sleep(2)
-
-        # Fallback 1: DuckDuckGo instant answers (good for facts/definitions)
+    # ---- command errors ---------------------------------------------------
+    async def on_command_error(self, ctx: commands.Context, error: commands.CommandError) -> None:
+        if isinstance(error, commands.CommandNotFound):
+            return
+        if isinstance(error, commands.MissingPermissions):
+            perms = ", ".join(f"`{p}`" for p in error.missing_permissions)
+            embed = error_embed("Missing permissions", f"You need: {perms}")
+        elif isinstance(error, commands.BotMissingPermissions):
+            perms = ", ".join(f"`{p}`" for p in error.missing_permissions)
+            embed = error_embed("I need more permissions", f"Please give me: {perms}")
+        elif isinstance(error, commands.MemberNotFound):
+            embed = error_embed("Member not found", f"I couldn't find **{error.argument}** in this server.")
+        elif isinstance(error, commands.UserNotFound):
+            embed = error_embed("User not found", f"I couldn't find **{error.argument}**.")
+        elif isinstance(error, commands.MissingRequiredArgument):
+            usage = f"{self.prefix}{ctx.command.usage or ctx.command.qualified_name}"
+            embed = error_embed("Missing argument", f"Usage: `{usage}`")
+        elif isinstance(error, commands.BadArgument):
+            embed = error_embed("Invalid argument", str(error))
+        elif isinstance(error, commands.NoPrivateMessage):
+            embed = error_embed("Server only", "This command can only be used in a server.")
+        elif isinstance(error, commands.CommandOnCooldown):
+            embed = error_embed("Slow down", f"Try again in **{error.retry_after:.1f}s**.")
+        elif isinstance(error, commands.CheckFailure):
+            embed = error_embed("Not allowed", str(error) or "You can't use this command here.")
+        else:
+            print(f"Command error in {ctx.command}: {error!r}", flush=True)
+            embed = error_embed("Something went wrong", "An unexpected error happened. Please try again.")
         try:
-            async with self.session.get(
-                "https://api.duckduckgo.com/",
-                params={"q": question, "format": "json", "no_html": 1, "skip_disambig": 1},
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    text = (data.get("AbstractText") or data.get("Answer") or "").strip()
-                    if text:
-                        return text
-        except Exception as exc:
-            print(f"DuckDuckGo fallback failed: {exc}", flush=True)
-
-        # Fallback 2: Wikipedia summary of the question's main topic
-        try:
-            async with self.session.get(
-                "https://en.wikipedia.org/w/api.php",
-                params={
-                    "action": "query",
-                    "list": "search",
-                    "srsearch": question,
-                    "srlimit": 1,
-                    "format": "json",
-                },
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    hits = data.get("query", {}).get("search", [])
-                    if hits:
-                        title = hits[0]["title"]
-                        async with self.session.get(
-                            "https://en.wikipedia.org/api/rest_v1/page/summary/"
-                            + aiohttp.helpers.quote(title, safe=""),
-                            timeout=aiohttp.ClientTimeout(total=20),
-                        ) as sresp:
-                            if sresp.status == 200:
-                                sdata = await sresp.json(content_type=None)
-                                extract = (sdata.get("extract") or "").strip()
-                                if extract:
-                                    return extract
-        except Exception as exc:
-            print(f"Wikipedia fallback failed: {exc}", flush=True)
-
-        raise RuntimeError(f"All answer sources failed (last error: {last_error})")
-
-    async def on_ready(self) -> None:
-        print(f"Logged in as {self.user} (id: {self.user.id})", flush=True)
-        self.write_status(True)
-
-    async def on_message(self, message: discord.Message) -> None:
-        if message.author.bot or self.user is None:
-            return
-
-        mentioned = self.user in message.mentions
-        replied_to_bot = False
-        if message.reference is not None and isinstance(
-            message.reference.resolved, discord.Message
-        ):
-            replied_to_bot = message.reference.resolved.author.id == self.user.id
-
-        if not mentioned and not replied_to_bot:
-            return
-
-        question = re.sub(rf"<@!?{self.user.id}>", " ", message.content).strip()
-
-        if not question:
-            embed = discord.Embed(
-                title="❓ Ask me a question",
-                description=f"Mention me with a question, like:\n`@{self.user.display_name} what is the speed of light?`",
-                color=EMBED_COLOR,
-            )
-            await message.reply(embed=embed, mention_author=True)
-            return
-
-        async with message.channel.typing():
-            try:
-                answer = await self.ask_ai(question)
-            except Exception as exc:
-                print(f"Error answering question: {exc}", flush=True)
-                embed = discord.Embed(
-                    title="⚠️ Something went wrong",
-                    description="I couldn't get an answer right now. Please try again in a moment.",
-                    color=0xED4245,
-                )
-                await message.reply(embed=embed, mention_author=True)
-                return
-
-        chunks = split_text(answer)
-        embeds = []
-        for i, chunk in enumerate(chunks):
-            embed = discord.Embed(
-                title="💬 Answer" if i == 0 else "💬 Answer (continued)",
-                description=chunk,
-                color=EMBED_COLOR,
-            )
-            if i == 0:
-                embed.set_author(
-                    name=f"{message.author.display_name} asked:",
-                    icon_url=message.author.display_avatar.url,
-                )
-            embeds.append(embed)
-
-        first = embeds[:MAX_EMBEDS_PER_MESSAGE]
-        await message.reply(embeds=first, mention_author=True)
-        for start in range(MAX_EMBEDS_PER_MESSAGE, len(embeds), MAX_EMBEDS_PER_MESSAGE):
-            await message.channel.send(embeds=embeds[start : start + MAX_EMBEDS_PER_MESSAGE])
+            await ctx.send(embed=embed)
+        except discord.HTTPException:
+            pass
 
 
 def main() -> None:
@@ -298,21 +239,26 @@ def main() -> None:
     if not token:
         raise SystemExit(
             "No bot token found.\n"
-            "Set the DISCORD_TOKEN environment variable or put your token in token.txt "
-            "next to main.py."
+            "Put your token in .env as TOKEN=\"...\" (or in token.txt next to main.py)."
         )
     gemini_key = load_gemini_key()
     if not gemini_key:
         raise SystemExit(
             "No Gemini API key found.\n"
-            "Set the GEMINI_API_KEY environment variable or put your key in gemini_key.txt "
-            "next to main.py."
+            "Put your key in .env as GEMINI_API_KEY=\"...\" (or in gemini_key.txt next to main.py)."
         )
-    bot = QuestionBot(gemini_key)
+
+    bot = Ally(load_prefix(), gemini_key)
     try:
         bot.run(token)
     except discord.LoginFailure:
-        raise SystemExit("Discord rejected the token. Double-check your bot token.")
+        raise SystemExit("Discord rejected the token. Double-check TOKEN in .env.")
+    except discord.PrivilegedIntentsRequired:
+        raise SystemExit(
+            "Discord requires privileged intents.\n"
+            "Open the Discord Developer Portal → your app → Bot → Privileged Gateway Intents,\n"
+            "and enable BOTH 'Message Content Intent' and 'Server Members Intent', then run main.py again."
+        )
 
 
 if __name__ == "__main__":

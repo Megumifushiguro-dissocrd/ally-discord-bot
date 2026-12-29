@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05060a">
+<title>Servers — Ally</title>
+<script src="/_web.js"></script>
+</head>
+<body>
+<div class="bg"></div>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/servers">Servers</a>
+    </nav>
+    <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">…</span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero left">
+    <div class="chip">🏠 Where Ally lives</div>
+    <h1>Servers.</h1>
+    <p>Every server Ally is currently in, with live member counts.</p>
+  </div>
+
+  <div class="stats" style="margin-top:8px">
+    <div class="stat"><b data-field="servers">–</b><small>Servers</small></div>
+    <div class="stat"><b data-field="members">–</b><small>Total members</small></div>
+    <div class="stat"><b data-field="uptime">–</b><small>Uptime</small></div>
+  </div>
+
+  <section>
+    <h2>Server list.</h2>
+    <p class="sub">Sorted by member count.</p>
+    <div class="srv-grid" id="srvGrid"><p class="empty">Loading servers…</p></div>
+  </section>
+</main>
+
+<footer><div class="wrap">ALLY SERVERS · auto-refreshes every 10s</div></footer>
+
+<script>
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+AllyWeb.start(function (s) {
+  const grid = document.getElementById("srvGrid");
+  const guilds = s.guilds || [];
+  if (!guilds.length) {
+    grid.innerHTML = '<p class="empty">Ally is not in any server yet — invite it with the button below.</p>';
+    return;
+  }
+  grid.innerHTML = guilds.map((g) => {
+    const initial = escapeHtml((g.name || "?").trim().charAt(0).toUpperCase());
+    const icon = g.icon
+      ? '<img src="' + escapeHtml(g.icon) + '" alt="" loading="lazy">'
+      : '<span class="s-initial">' + initial + "</span>";
+    return '<div class="srv">' + icon +
+      '<div><b>' + escapeHtml(g.name) + "</b><small>" + AllyWeb.num(g.members) + " members · ID " + escapeHtml(g.id) + "</small></div></div>";
+  }).join("");
+}, 10000);
+</script>
+</body>
+</html>

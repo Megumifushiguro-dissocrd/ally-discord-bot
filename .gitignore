@@ -1,11 +1,13 @@
 .venv/
 __pycache__/
 *.log
+.env
+.gh_token
 token.txt
 gemini_key.txt
 gemini_api_key.txt
 status.json
 status.json.tmp
-.gh_token
+data/
 gg.html
 AGENTS.md

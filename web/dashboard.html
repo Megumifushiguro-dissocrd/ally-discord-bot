@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05060a">
+<title>Dashboard — Ally</title>
+<script src="/_web.js"></script>
+</head>
+<body>
+<div class="bg"></div>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/servers">Servers</a>
+    </nav>
+    <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">…</span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero left">
+    <div class="chip">📊 Live overview</div>
+    <h1>Dashboard.</h1>
+    <p>Everything about Ally, updated live from the bot.</p>
+  </div>
+
+  <div class="stats" style="margin-top:8px">
+    <div class="stat"><b data-field="servers">–</b><small>Servers</small></div>
+    <div class="stat"><b data-field="members">–</b><small>Members</small></div>
+    <div class="stat"><b data-field="commands_count">–</b><small>Commands</small></div>
+    <div class="stat"><b data-field="latency">–</b><small>Latency</small></div>
+    <div class="stat"><b data-field="uptime">–</b><small>Uptime</small></div>
+    <div class="stat"><b data-field="prefix">–</b><small>Prefix</small></div>
+  </div>
+
+  <section>
+    <h2>Loaded features.</h2>
+    <p class="sub">Cogs currently active on the bot.</p>
+    <div class="cog-chips" id="cogChips"><span class="cog-chip">Loading…</span></div>
+  </section>
+
+  <section>
+    <h2>Commands.</h2>
+    <p class="sub">Search every command Ally knows.</p>
+    <div class="cmd-tools">
+      <input id="cmdSearch" type="search" placeholder="Search commands…" autocomplete="off">
+    </div>
+    <div id="cmdGroups"><p class="empty">Loading commands…</p></div>
+  </section>
+
+  <section>
+    <h2>Quick links.</h2>
+    <div class="grid">
+      <a class="card" href="/servers" style="text-decoration:none"><div class="ic">🏠</div><h3>Servers →</h3><p>Browse the servers Ally is in.</p></a>
+      <a class="card" href="/" style="text-decoration:none"><div class="ic">✦</div><h3>Home →</h3><p>Back to the landing page.</p></a>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap">ALLY DASHBOARD · auto-refreshes every 5s</div></footer>
+
+<script>
+let allCommands = [];
+
+function renderCommands(filter) {
+  const wrap = document.getElementById("cmdGroups");
+  const q = (filter || "").trim().toLowerCase();
+  const list = allCommands.filter((c) => !q || c.name.toLowerCase().includes(q) || (c.help || "").toLowerCase().includes(q));
+  if (!list.length) {
+    wrap.innerHTML = '<p class="empty">No commands match that search.</p>';
+    return;
+  }
+  const groups = {};
+  for (const c of list) {
+    const cog = c.cog || "Other";
+    (groups[cog] = groups[cog] || []).push(c);
+  }
+  let html = "";
+  for (const cog of Object.keys(groups).sort()) {
+    html += '<div class="cmd-group"><h3>' + cog + '</h3><div class="cmd-list">';
+    for (const c of groups[cog]) {
+      html += '<div class="cmd"><code>' + escapeHtml(c.usage || c.name) + '</code><span>' + escapeHtml(c.help || "") + '</span></div>';
+    }
+    html += "</div></div>";
+  }
+  wrap.innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+}
+
+document.getElementById("cmdSearch").addEventListener("input", (e) => renderCommands(e.target.value));
+
+AllyWeb.start(function (s) {
+  const chips = document.getElementById("cogChips");
+  if (s.cogs && s.cogs.length) {
+    chips.innerHTML = s.cogs.map((c) => '<span class="cog-chip">' + escapeHtml(c) + "</span>").join("");
+  } else {
+    chips.innerHTML = '<span class="cog-chip">No cogs loaded</span>';
+  }
+  allCommands = s.commands || [];
+  const search = document.getElementById("cmdSearch");
+  if (search) renderCommands(search.value);
+  const pre = document.querySelector('[data-field="prefix"]');
+  if (pre && s.prefix) pre.textContent = s.prefix;
+}, 5000);
+</script>
+</body>
+</html>
