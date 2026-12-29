@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+__pycache__
+*.pyc
+*.log
+.env
+.gh_token
+token.txt
+gemini_key.txt
+gemini_api_key.txt
+status.json
+status.json.tmp
+gg.html
+AGENTS.md
+data
+tests

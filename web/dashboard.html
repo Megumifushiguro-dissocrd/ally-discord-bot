@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05060a">
+<meta name="description" content="Live dashboard for Ally — stats, cogs, commands and hosting target.">
 <title>Dashboard — Ally</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
 <script src="/_web.js"></script>
 </head>
 <body>
@@ -14,6 +17,8 @@
     <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
     <nav class="nav">
       <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/commands">Commands</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/servers">Servers</a>
     </nav>
@@ -45,7 +50,7 @@
 
   <section>
     <h2>Commands.</h2>
-    <p class="sub">Search every command Ally knows.</p>
+    <p class="sub">Search every command Ally knows. See also the <a href="/commands" style="color:var(--blue2)">full reference</a>.</p>
     <div class="cmd-tools">
       <input id="cmdSearch" type="search" placeholder="Search commands…" autocomplete="off">
     </div>
@@ -53,62 +58,29 @@
   </section>
 
   <section>
+    <h2>Hosting target.</h2>
+    <p class="sub">Read from <code>dashboard.json</code> through <code>/api/config</code>.</p>
+    <div class="cfg-list">
+      <div class="cfg-row"><span>URL</span><code data-config="url">–</code></div>
+      <div class="cfg-row"><span>Host</span><code data-config="host">–</code></div>
+      <div class="cfg-row"><span>Port</span><code data-config="port">–</code></div>
+      <div class="cfg-row"><span>Title</span><code data-config="title">–</code></div>
+    </div>
+  </section>
+
+  <section>
     <h2>Quick links.</h2>
     <div class="grid">
+      <a class="card" href="/commands" style="text-decoration:none"><div class="ic">🧰</div><h3>Commands →</h3><p>Full searchable command reference.</p></a>
+      <a class="card" href="/features" style="text-decoration:none"><div class="ic">🧩</div><h3>Features →</h3><p>Every system Ally brings to a server.</p></a>
       <a class="card" href="/servers" style="text-decoration:none"><div class="ic">🏠</div><h3>Servers →</h3><p>Browse the servers Ally is in.</p></a>
       <a class="card" href="/" style="text-decoration:none"><div class="ic">✦</div><h3>Home →</h3><p>Back to the landing page.</p></a>
     </div>
   </section>
 </main>
 
-<footer><div class="wrap">ALLY DASHBOARD · auto-refreshes every 5s</div></footer>
+<footer><div class="wrap">ALLY DASHBOARD · auto-refreshes every 5s · <span data-foot-status>checking…</span></div></footer>
 
-<script>
-let allCommands = [];
-
-function renderCommands(filter) {
-  const wrap = document.getElementById("cmdGroups");
-  const q = (filter || "").trim().toLowerCase();
-  const list = allCommands.filter((c) => !q || c.name.toLowerCase().includes(q) || (c.help || "").toLowerCase().includes(q));
-  if (!list.length) {
-    wrap.innerHTML = '<p class="empty">No commands match that search.</p>';
-    return;
-  }
-  const groups = {};
-  for (const c of list) {
-    const cog = c.cog || "Other";
-    (groups[cog] = groups[cog] || []).push(c);
-  }
-  let html = "";
-  for (const cog of Object.keys(groups).sort()) {
-    html += '<div class="cmd-group"><h3>' + cog + '</h3><div class="cmd-list">';
-    for (const c of groups[cog]) {
-      html += '<div class="cmd"><code>' + escapeHtml(c.usage || c.name) + '</code><span>' + escapeHtml(c.help || "") + '</span></div>';
-    }
-    html += "</div></div>";
-  }
-  wrap.innerHTML = html;
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
-
-document.getElementById("cmdSearch").addEventListener("input", (e) => renderCommands(e.target.value));
-
-AllyWeb.start(function (s) {
-  const chips = document.getElementById("cogChips");
-  if (s.cogs && s.cogs.length) {
-    chips.innerHTML = s.cogs.map((c) => '<span class="cog-chip">' + escapeHtml(c) + "</span>").join("");
-  } else {
-    chips.innerHTML = '<span class="cog-chip">No cogs loaded</span>';
-  }
-  allCommands = s.commands || [];
-  const search = document.getElementById("cmdSearch");
-  if (search) renderCommands(search.value);
-  const pre = document.querySelector('[data-field="prefix"]');
-  if (pre && s.prefix) pre.textContent = s.prefix;
-}, 5000);
-</script>
+<script src="/dashboard.js"></script>
 </body>
 </html>

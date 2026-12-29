@@ -1,5 +1,5 @@
-/* Ally shared web helpers — styles, status API, header, formatting.
-   Used by _web.html, dashboard.html and servers.html. */
+/* Ally shared web helpers — styles, status/config API, header, formatting.
+   Used by _web.html, features.html, commands.html, dashboard.html and servers.html. */
 (function () {
   const CSS = `
 :root{--bg:#05060a;--panel:#0b0e15;--panel2:#10141f;--line:rgba(255,255,255,.08);--text:#eef2fb;--dim:#8b94a8;--blue:#5865f2;--blue2:#8ea0ff;--glow:rgba(88,101,242,.35);--green:#34d399;--red:#f87171;--yellow:#fbbf24;--r:20px}
@@ -13,11 +13,11 @@ header{position:sticky;top:0;z-index:20;background:rgba(5,6,10,.72);backdrop-fil
 .bar{display:flex;align-items:center;gap:12px;padding:13px 0}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.04em;font-size:19px;text-decoration:none}
 .ava{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);object-fit:cover;background:linear-gradient(135deg,#5865f2,#8b5cf6);display:inline-grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:14px}
-.nav{display:flex;gap:18px;margin-left:auto}
+.nav{display:flex;gap:16px;margin-left:auto;white-space:nowrap}
 .nav a{color:var(--dim);text-decoration:none;font-size:14px;font-weight:600;padding:4px 0;border-bottom:2px solid transparent}
 .nav a:hover{color:var(--text)}
 .nav a.on{color:#fff;border-bottom-color:var(--blue)}
-.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--dim)}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;letter-spacing:.06em;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--dim);flex:none}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
 .pill.on{color:#a7f3d0;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
 .pill.on .dot{background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 2s infinite}
@@ -58,9 +58,11 @@ section>p.sub{color:var(--dim);margin:0 0 22px}
 .card:hover{transform:translateY(-3px);border-color:rgba(88,101,242,.45);box-shadow:0 18px 40px -22px var(--glow)}
 .card .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(88,101,242,.14);color:var(--blue2);font-size:20px;margin-bottom:14px}
 .card h3{margin:0 0 4px;font-size:17px}.card p{margin:0;color:var(--dim);font-size:14px}
+.card code,.notice code,.step code{font:600 12px ui-monospace,Menlo,Consolas,monospace;color:var(--blue2);background:rgba(88,101,242,.12);padding:2px 6px;border-radius:5px}
 .cmd-tools{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
-.cmd-tools input{flex:1;min-width:200px;padding:12px 18px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:14px;outline:0}
-.cmd-tools input:focus{border-color:var(--blue)}
+.cmd-tools input,.cmd-tools select{flex:1;min-width:170px;padding:12px 18px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--text);font-size:14px;outline:0}
+.cmd-tools select{flex:0 1 190px;cursor:pointer}
+.cmd-tools input:focus,.cmd-tools select:focus{border-color:var(--blue)}
 .cmd-group{margin-bottom:18px}
 .cmd-group h3{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;font-weight:700}
 .cmd-list{display:grid;gap:8px}
@@ -69,6 +71,7 @@ section>p.sub{color:var(--dim);margin:0 0 22px}
 .cmd span{color:var(--dim);font-size:13px}
 .cog-chips{display:flex;gap:8px;flex-wrap:wrap}
 .cog-chip{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:12px;font-weight:600;color:var(--dim)}
+.cog-chip.on{color:#fff;border-color:var(--blue);background:rgba(88,101,242,.2);cursor:pointer}
 .srv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
 .srv{padding:20px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);display:flex;gap:14px;align-items:center;text-decoration:none;transition:.2s}
 .srv:hover{transform:translateY(-3px);border-color:rgba(88,101,242,.45)}
@@ -76,14 +79,34 @@ section>p.sub{color:var(--dim);margin:0 0 22px}
 .srv b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
 .srv small{color:var(--dim);font-size:12px}
 .empty{padding:28px;border:1px dashed var(--line);border-radius:var(--r);color:var(--dim);text-align:center}
+.notice{padding:16px 18px;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:0 14px 14px 0;background:var(--panel);color:var(--dim);font-size:14px}
+.steps{display:grid;gap:10px}
+.step{display:flex;gap:14px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.step .n{width:28px;height:28px;border-radius:50%;background:rgba(88,101,242,.16);color:var(--blue2);display:grid;place-items:center;font-weight:700;flex:none;font-size:13px}
+.step b{display:block;margin-bottom:2px}.step p{margin:0;color:var(--dim);font-size:14px}
+.cfg-list{display:grid;gap:8px}
+.cfg-row{display:flex;justify-content:space-between;gap:14px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;flex-wrap:wrap}
+.cfg-row span{color:var(--dim)}
+.cfg-row code{font:600 13px ui-monospace,Menlo,Consolas,monospace;color:var(--blue2);word-break:break-all}
 footer{padding:44px 0 36px;text-align:center;color:var(--dim);font-size:12px;letter-spacing:.08em;border-top:1px solid var(--line);margin-top:44px}
-@media (max-width:560px){.nav{gap:12px}.nav a{font-size:13px}.hero{padding:42px 0 18px}}
+footer a{color:var(--blue2);text-decoration:none}
+@media (max-width:640px){
+  .bar{padding-bottom:10px}
+  .nav{order:3;width:100%;margin-left:0;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:9px}
+  .nav a{font-size:13px}
+  .hero{padding:42px 0 18px}
+  .cmd code{white-space:normal;word-break:break-word}
+}
 `;
   const style = document.createElement("style");
   style.textContent = CSS;
   document.head.appendChild(style);
 
-  const state = { status: null };
+  const state = { status: null, config: null };
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
 
   function fmtUptime(s) {
     if (s == null) return "–";
@@ -108,6 +131,26 @@ footer{padding:44px 0 36px;text-align:center;color:var(--dim);font-size:12px;let
     } catch (e) {
       return { online: false };
     }
+  }
+
+  async function fetchConfig() {
+    try {
+      const r = await fetch("/api/config", { cache: "no-store" });
+      return await r.json();
+    } catch (e) {
+      return { host: "127.0.0.1", port: 8000, url: window.location.origin, title: "Ally Dashboard" };
+    }
+  }
+
+  function applyConfig(cfg) {
+    state.config = cfg;
+    document.querySelectorAll("[data-config]").forEach((el) => {
+      const key = el.getAttribute("data-config");
+      const val = cfg[key];
+      if (val == null) return;
+      if (el.hasAttribute("data-config-href")) el.setAttribute("href", String(val));
+      else el.textContent = String(val);
+    });
   }
 
   function setAvatar(id, url, size, css) {
@@ -162,9 +205,10 @@ footer{padding:44px 0 36px;text-align:center;color:var(--dim);font-size:12px;let
   }
 
   async function start(callback, ms) {
+    applyConfig(await fetchConfig());
     await tick(callback);
     setInterval(() => tick(callback), ms || 5000);
   }
 
-  window.AllyWeb = { fetchStatus, fmtUptime, num, inviteUrl, setAvatar, start, tick, state };
+  window.AllyWeb = { fetchStatus, fetchConfig, applyConfig, fmtUptime, num, inviteUrl, escapeHtml, setAvatar, start, tick, state };
 })();

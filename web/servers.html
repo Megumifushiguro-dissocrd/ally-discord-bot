@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05060a">
+<meta name="description" content="Servers Ally is in, with live member counts.">
 <title>Servers — Ally</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
 <script src="/_web.js"></script>
 </head>
 <body>
@@ -14,6 +17,8 @@
     <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
     <nav class="nav">
       <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/commands">Commands</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/servers">Servers</a>
     </nav>
@@ -38,32 +43,14 @@
     <h2>Server list.</h2>
     <p class="sub">Sorted by member count.</p>
     <div class="srv-grid" id="srvGrid"><p class="empty">Loading servers…</p></div>
+    <div class="cta" style="justify-content:flex-start;margin-top:18px">
+      <a class="btn primary" data-invite href="#" target="_blank" rel="noopener">Add Ally to Discord</a>
+    </div>
   </section>
 </main>
 
-<footer><div class="wrap">ALLY SERVERS · auto-refreshes every 10s</div></footer>
+<footer><div class="wrap">ALLY SERVERS · auto-refreshes every 10s · <span data-foot-status>checking…</span></div></footer>
 
-<script>
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
-
-AllyWeb.start(function (s) {
-  const grid = document.getElementById("srvGrid");
-  const guilds = s.guilds || [];
-  if (!guilds.length) {
-    grid.innerHTML = '<p class="empty">Ally is not in any server yet — invite it with the button below.</p>';
-    return;
-  }
-  grid.innerHTML = guilds.map((g) => {
-    const initial = escapeHtml((g.name || "?").trim().charAt(0).toUpperCase());
-    const icon = g.icon
-      ? '<img src="' + escapeHtml(g.icon) + '" alt="" loading="lazy">'
-      : '<span class="s-initial">' + initial + "</span>";
-    return '<div class="srv">' + icon +
-      '<div><b>' + escapeHtml(g.name) + "</b><small>" + AllyWeb.num(g.members) + " members · ID " + escapeHtml(g.id) + "</small></div></div>";
-  }).join("");
-}, 10000);
-</script>
+<script src="/servers.js"></script>
 </body>
 </html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#05060a">
+<meta name="description" content="Every feature Ally brings to your Discord server.">
+<title>Features — Ally</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
+<script src="/_web.js"></script>
+</head>
+<body>
+<div class="bg"></div>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/commands">Commands</a>
+      <a href="/dashboard">Dashboard</a>
+      <a href="/servers">Servers</a>
+    </nav>
+    <span class="pill" id="statusPill"><span class="dot"></span><span id="statusText">…</span></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero left">
+    <div class="chip">🧩 20 cogs, one bot</div>
+    <h1>Features.</h1>
+    <p>Everything Ally can do — powered by Gemini 3.1 Flash Lite and built with consistent, polished embeds.</p>
+    <div class="cta">
+      <a class="btn primary" data-invite href="#" target="_blank" rel="noopener">Add to Discord</a>
+      <a class="btn" href="/commands">All commands</a>
+    </div>
+  </div>
+
+  <div class="stats" style="margin-top:8px">
+    <div class="stat"><b data-field="servers">–</b><small>Servers</small></div>
+    <div class="stat"><b data-field="members">–</b><small>Members</small></div>
+    <div class="stat"><b data-field="commands_count">–</b><small>Commands</small></div>
+    <div class="stat"><b data-field="uptime">–</b><small>Uptime</small></div>
+  </div>
+
+  <section>
+    <h2>AI &amp; chat.</h2>
+    <p class="sub">Smart answers and playful interactions.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">✦</div><h3>AI answers</h3><p>Mention Ally, reply to its message or run <code>!ask &lt;question&gt;</code>. Answers come from <span data-model>gemini-3.1-flash-lite</span> in styled embeds, split neatly when long.</p></div>
+      <div class="card"><div class="ic">💬</div><h3>Auto responder</h3><p>Set trigger words with <code>!autoresponder add trigger | reply</code> and Ally answers automatically when they appear in chat.</p></div>
+      <div class="card"><div class="ic">📊</div><h3>Polls</h3><p>Run a reaction poll with <code>!poll question | option 1 | option 2</code>. Up to 10 numbered options.</p></div>
+      <div class="card"><div class="ic">🎲</div><h3>Fun</h3><p><code>!8ball</code>, <code>!coinflip</code>, <code>!roll 2d6</code> and <code>!choose a | b | c</code> keep chat lively.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Moderation.</h2>
+    <p class="sub">Clear actions, logged reasons and automatic filters.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🔨</div><h3>Ban &amp; unban</h3><p><code>!ban</code>, <code>!unban</code> and <code>!banlist</code> with DM notifications and full hierarchy checks.</p></div>
+      <div class="card"><div class="ic">👢</div><h3>Kick</h3><p><code>!kick &lt;member&gt; [reason]</code> removes a member and tells them why when DMs are open.</p></div>
+      <div class="card"><div class="ic">⏳</div><h3>Timeout</h3><p><code>!timeout &lt;member&gt; 10m</code> uses natural durations like <code>30s</code>, <code>2h</code>, <code>1d</code> or <code>1d 12h</code>.</p></div>
+      <div class="card"><div class="ic">⚠️</div><h3>Warnings</h3><p>Saved warnings per member with <code>!warn</code>, <code>!warnings</code>, <code>!delwarn</code> and <code>!clearwarnings</code>.</p></div>
+      <div class="card"><div class="ic">🧹</div><h3>Purge &amp; slowmode</h3><p>Clean up to 100 messages, filter by member with <code>!purge user</code>, and set channel slowmode with <code>!slowmode</code>.</p></div>
+      <div class="card"><div class="ic">🛡️</div><h3>AutoMod</h3><p>Blocks Discord invites and custom bad words automatically. Configure with <code>!automod</code>.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Community.</h2>
+    <p class="sub">Onboarding, roles and events that run themselves.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">👋</div><h3>Welcome</h3><p>Greet new members with a customisable embed. Set the channel and message with <code>!welcome</code>.</p></div>
+      <div class="card"><div class="ic">🎫</div><h3>Tickets</h3><p><code>!ticket setup</code> posts a panel — one click opens a private channel with your support role.</p></div>
+      <div class="card"><div class="ic">🎁</div><h3>Giveaways</h3><p><code>!giveaway 1h 2 Nitro</code> posts a join-button giveaway with automatic winners and <code>!reroll</code>.</p></div>
+      <div class="card"><div class="ic">🏷️</div><h3>Reaction roles</h3><p>React to a message to get a role — add with <code>!reactionrole add</code>, remove with <code>!rr remove</code>.</p></div>
+      <div class="card"><div class="ic">🕒</div><h3>Reminders</h3><p><code>!remind 10m drink water</code> pings you in the channel when time is up. <code>!reminders</code> lists them.</p></div>
+      <div class="card"><div class="ic">📩</div><h3>Direct messages</h3><p><code>!dm &lt;member&gt; &lt;message&gt;</code> sends a styled DM from the server.</p></div>
+      <div class="card"><div class="ic">🏷️</div><h3>Roles</h3><p><code>!role add</code>, <code>!role remove</code> and <code>!role info</code> with role hierarchy safety checks.</p></div>
+      <div class="card"><div class="ic">✨</div><h3>Embeds &amp; messages</h3><p><code>!say</code> and <code>!embed</code> let staff post clean messages through Ally.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Insight &amp; utilities.</h2>
+    <p class="sub">Everything you need to run and monitor the bot.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🧰</div><h3>Utility commands</h3><p><code>!ping</code>, <code>!avatar</code>, <code>!userinfo</code>, <code>!serverinfo</code> and <code>!botinfo</code>.</p></div>
+      <div class="card"><div class="ic">❓</div><h3>Help</h3><p><code>!help</code> lists every loaded command; <code>!help &lt;command&gt;</code> shows usage and aliases.</p></div>
+      <div class="card"><div class="ic">📊</div><h3>Live dashboard</h3><p>Live stats, loaded cogs and searchable commands at <a href="/dashboard" style="color:var(--blue2)">/dashboard</a>.</p></div>
+      <div class="card"><div class="ic">🏠</div><h3>Servers page</h3><p>Every server Ally is in with member counts and icons at <a href="/servers" style="color:var(--blue2)">/servers</a>.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">ALLY FEATURES · <span data-foot-status>checking…</span> · <a href="/commands">Commands</a> · <a href="/dashboard">Dashboard</a></div>
+</footer>
+
+<script src="/home.js"></script>
+</body>
+</html>

@@ -34,6 +34,19 @@ USERS = "👥"
 CROWN = "👑"
 ROBOT = "🤖"
 
+# Fun & extras
+TICKET = "🎫"
+PARTY = "🎉"
+GIFT = "🎁"
+SMILE = "😄"
+LOCK = "🔒"
+DICE = "🎲"
+COIN = "🪙"
+EIGHTBALL = "🎱"
+ROLE = "🏷️"
+CHECK = "☑️"
+MENTION = "🔔"
+
 # Utilities
 PREFIX = "🔧"
 PING = "🏓"

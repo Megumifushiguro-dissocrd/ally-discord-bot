@@ -36,7 +36,28 @@ load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 MODEL = "gemini-3.1-flash-lite"
 STREAM_URL = os.getenv("STREAM_URL", "https://www.twitch.tv/ally")
-COG_NAMES = ["ai", "ban", "kick", "timeout", "dm", "warn", "welcome", "purge", "utility", "help"]
+COG_NAMES = [
+    "ai",
+    "ban",
+    "kick",
+    "timeout",
+    "dm",
+    "warn",
+    "welcome",
+    "purge",
+    "utility",
+    "help",
+    "automod",
+    "autoresponder",
+    "poll",
+    "reminders",
+    "reactionroles",
+    "giveaway",
+    "ticket",
+    "embed",
+    "fun",
+    "roles",
+]
 PRESENCE_INTERVAL = 15
 
 PLACEHOLDER_VALUES = {"add your token", "add your gemini api key", "your token", "your api key", ""}

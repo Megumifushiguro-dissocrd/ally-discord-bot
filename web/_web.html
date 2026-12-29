@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05060a">
+<meta name="description" content="Ally — an AI Discord bot with moderation, welcome, tickets, giveaways and a live dashboard.">
 <title>Ally — Your AI Discord Bot</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.json">
 <script src="/_web.js"></script>
 </head>
 <body>
@@ -14,6 +17,8 @@
     <a class="logo" href="/"><span class="ava" id="navAva">A</span><span id="navName">Ally</span></a>
     <nav class="nav">
       <a href="/">Home</a>
+      <a href="/features">Features</a>
+      <a href="/commands">Commands</a>
       <a href="/dashboard">Dashboard</a>
       <a href="/servers">Servers</a>
     </nav>
@@ -25,10 +30,11 @@
   <div class="hero">
     <div class="chip">✦ Powered by Gemini 3.1 Flash Lite</div>
     <h1>One bot.<br><span>The whole server.</span></h1>
-    <p>Ally answers questions with AI, keeps the peace with moderation tools, welcomes new members and gives you a live dashboard.</p>
+    <p>Ally answers questions with AI, keeps the peace with moderation tools, welcomes new members, runs tickets and giveaways, and gives you a live dashboard.</p>
     <div class="cta">
       <a class="btn primary" data-invite href="#" target="_blank" rel="noopener">Add to Discord</a>
       <a class="btn" href="/dashboard">Open dashboard</a>
+      <a class="btn" href="/commands">Browse commands</a>
     </div>
 
     <div class="stats" style="text-align:left">
@@ -68,11 +74,11 @@
     <p class="sub">All features work together with one simple prefix.</p>
     <div class="grid">
       <div class="card"><div class="ic">✦</div><h3>AI answers</h3><p>Mention Ally, reply to it, or use <code>!ask</code> — Gemini answers in styled embeds.</p></div>
-      <div class="card"><div class="ic">🔨</div><h3>Moderation</h3><p>Ban, unban, kick, timeout, warn, purge and slowmode — with clear moderation embeds.</p></div>
-      <div class="card"><div class="ic">👋</div><h3>Welcome</h3><p>Greet every new member with a customisable welcome embed in any channel.</p></div>
-      <div class="card"><div class="ic">📩</div><h3>Direct messages</h3><p>Reach members privately through the bot with styled DMs.</p></div>
-      <div class="card"><div class="ic">🧰</div><h3>Utility</h3><p>Ping, avatar, userinfo, serverinfo and botinfo commands built in.</p></div>
-      <div class="card"><div class="ic">📊</div><h3>Live dashboard</h3><p>Stats, commands and servers — served locally at <code>127.0.0.1:8000</code>.</p></div>
+      <div class="card"><div class="ic">🔨</div><h3>Moderation</h3><p>Ban, unban, kick, timeout, warn, purge, slowmode and AutoMod — with clear moderation embeds.</p></div>
+      <div class="card"><div class="ic">🎫</div><h3>Tickets &amp; giveaways</h3><p>One-click support tickets with private channels and button-based giveaways with rerolls.</p></div>
+      <div class="card"><div class="ic">👋</div><h3>Welcome &amp; roles</h3><p>Customisable welcome embeds, reaction roles and safe role management.</p></div>
+      <div class="card"><div class="ic">📩</div><h3>Community tools</h3><p>Auto responders, polls, reminders, fun commands and styled DMs.</p></div>
+      <div class="card"><div class="ic">📊</div><h3>Live dashboard</h3><p>Stats, loaded cogs and every command — served locally at <code>127.0.0.1:8000</code>.</p></div>
     </div>
   </section>
 
@@ -80,6 +86,8 @@
     <h2>Explore.</h2>
     <p class="sub">All pages are linked together.</p>
     <div class="grid">
+      <a class="card" href="/features" style="text-decoration:none"><div class="ic">🧩</div><h3>Features →</h3><p>Every system Ally brings to your server, grouped by category.</p></a>
+      <a class="card" href="/commands" style="text-decoration:none"><div class="ic">🧰</div><h3>Commands →</h3><p>The complete command reference with search and categories.</p></a>
       <a class="card" href="/dashboard" style="text-decoration:none"><div class="ic">📊</div><h3>Dashboard →</h3><p>Live stats, loaded cogs and every command listed with search.</p></a>
       <a class="card" href="/servers" style="text-decoration:none"><div class="ic">🏠</div><h3>Servers →</h3><p>See every server Ally is in, with member counts and icons.</p></a>
     </div>
@@ -87,17 +95,9 @@
 </main>
 
 <footer>
-  <div class="wrap">ALLY · Powered by Gemini 3.1 Flash Lite · <span id="footStatus">checking…</span></div>
+  <div class="wrap">ALLY · Powered by Gemini 3.1 Flash Lite · <span data-foot-status>checking…</span></div>
 </footer>
 
-<script>
-AllyWeb.start(function (s) {
-  document.getElementById("footStatus").textContent = s.online ? "Ally is online" : "Ally is offline";
-  const p = document.getElementById("chatPrompt");
-  if (p && s.display_name) p.textContent = "@" + s.display_name + " why is the sky blue?";
-  const b = document.getElementById("chatBotName");
-  if (b) b.textContent = s.display_name || s.name || "Ally";
-});
-</script>
+<script src="/home.js"></script>
 </body>
 </html>
