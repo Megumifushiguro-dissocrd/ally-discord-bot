@@ -29,14 +29,18 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 import emoji as E
+from ai_service import AIService
+from storage import load_json, save_json
 from utils import error_embed, info_embed
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 MODEL = "gemini-3.1-flash-lite"
+VERSION = "1.4.0"
 STREAM_URL = os.getenv("STREAM_URL", "https://www.twitch.tv/ally")
 COG_NAMES = [
+    # Core moderation & community
     "ai",
     "ban",
     "kick",
@@ -57,6 +61,21 @@ COG_NAMES = [
     "embed",
     "fun",
     "roles",
+    # Expansion pack — AI
+    "ai_tasks",
+    "ai_tools",
+    # Expansion pack — moderation & staff
+    "modplus",
+    "modlog",
+    "server_tools",
+    "profile",
+    "tools",
+    "fun_plus",
+    "tags",
+    "starboard",
+    "leveling",
+    "community",
+    "admin",
 ]
 PRESENCE_INTERVAL = 15
 
@@ -98,16 +117,57 @@ class Ally(commands.Bot):
             intents=intents,
             help_command=None,
             case_insensitive=True,
+            strip_after_prefix=True,
             allowed_mentions=discord.AllowedMentions(everyone=False, users=True, roles=False, replied_user=False),
         )
         self.prefix = prefix
         self.gemini_key = gemini_key
         self.model = MODEL
+        self.version = VERSION
         self.started_at = time.time()
         self.session: aiohttp.ClientSession | None = None
         self._status_task: asyncio.Task | None = None
         self._presence_task: asyncio.Task | None = None
         self._presence_index = 0
+        self.ai_service = AIService(gemini_key) if gemini_key else None
+        loaded_settings = load_json("settings", {})
+        self._guild_prefixes: dict[str, str] = loaded_settings if isinstance(loaded_settings, dict) else {}
+
+    # ---- prefixes: default, per-guild and @mention ------------------------
+    async def get_prefix(self, message: discord.Message) -> list[str]:
+        """Prefixes: per-guild custom prefix, default prefix and @Ally mention."""
+        prefixes: list[str] = []
+        if message.guild is not None:
+            custom = self._guild_prefixes.get(str(message.guild.id))
+            if custom:
+                prefixes.append(custom)
+        if self.prefix not in prefixes:
+            prefixes.append(self.prefix)
+        if self.user is not None:
+            for mention in (f"<@{self.user.id}>", f"<@!{self.user.id}>"):
+                if mention not in prefixes:
+                    prefixes.append(mention)
+        return prefixes
+
+    def guild_prefix(self, guild_id: int) -> str:
+        return self._guild_prefixes.get(str(guild_id)) or self.prefix
+
+    def set_guild_prefix(self, guild_id: int, prefix: str) -> None:
+        self._guild_prefixes[str(guild_id)] = prefix
+        save_json("settings", self._guild_prefixes)
+
+    def reset_guild_prefix(self, guild_id: int) -> None:
+        self._guild_prefixes.pop(str(guild_id), None)
+        save_json("settings", self._guild_prefixes)
+
+    def all_commands_flat(self) -> list[commands.Command]:
+        flat: list[commands.Command] = []
+        for top in self.commands:
+            if isinstance(top, commands.Group):
+                flat.extend(top.walk_commands())
+            else:
+                flat.append(top)
+        return sorted(flat, key=lambda c: c.qualified_name)
 
     # ---- setup / teardown -------------------------------------------------
     async def setup_hook(self) -> None:
@@ -162,12 +222,6 @@ class Ally(commands.Bot):
     # ---- dashboard status -------------------------------------------------
     def write_status(self, online: bool = True) -> None:
         """Write live bot stats for the web dashboard (web.py)."""
-        all_commands = []
-        for top in self.commands:
-            if isinstance(top, commands.Group):
-                all_commands.extend(top.walk_commands())
-            else:
-                all_commands.append(top)
         commands_list = [
             {
                 "name": cmd.qualified_name,
@@ -175,7 +229,7 @@ class Ally(commands.Bot):
                 "usage": f"{self.prefix}{cmd.usage or cmd.qualified_name}",
                 "cog": cmd.cog_name or "",
             }
-            for cmd in sorted(all_commands, key=lambda c: c.qualified_name)
+            for cmd in self.all_commands_flat()
         ]
         guilds = [
             {
@@ -196,7 +250,10 @@ class Ally(commands.Bot):
             "latency_ms": round(self.latency * 1000) if math.isfinite(self.latency) and self.latency > 0 else None,
             "uptime_s": int(time.time() - self.started_at),
             "model": self.model,
+            "version": VERSION,
             "prefix": self.prefix,
+            "mention": f"@{self.user.display_name}" if self.user else "@Ally",
+            "ai": self.ai_service.snapshot() if self.ai_service is not None else {},
             "commands_count": len(commands_list),
             "commands": commands_list,
             "cogs": sorted(self.cogs.keys()),
@@ -236,7 +293,8 @@ class Ally(commands.Bot):
         elif isinstance(error, commands.UserNotFound):
             embed = error_embed("User not found", f"I couldn't find **{error.argument}**.")
         elif isinstance(error, commands.MissingRequiredArgument):
-            usage = f"{self.prefix}{ctx.command.usage or ctx.command.qualified_name}"
+            prefix = self.guild_prefix(ctx.guild.id) if ctx.guild is not None else self.prefix
+            usage = f"{prefix}{ctx.command.usage or ctx.command.qualified_name}"
             embed = error_embed("Missing argument", f"Usage: `{usage}`")
         elif isinstance(error, commands.BadArgument):
             embed = error_embed("Invalid argument", str(error))
@@ -244,6 +302,8 @@ class Ally(commands.Bot):
             embed = error_embed("Server only", "This command can only be used in a server.")
         elif isinstance(error, commands.CommandOnCooldown):
             embed = error_embed("Slow down", f"Try again in **{error.retry_after:.1f}s**.")
+        elif isinstance(error, commands.NotOwner):
+            embed = error_embed("Owner only", "Only the bot owner can use this command.")
         elif isinstance(error, commands.CheckFailure):
             embed = error_embed("Not allowed", str(error) or "You can't use this command here.")
         else:

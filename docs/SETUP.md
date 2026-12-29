@@ -26,7 +26,7 @@ Dependencies: `discord.py`, `google-genai`, `aiohttp`, `python-dotenv`.
 3. Under **Privileged Gateway Intents**, enable:
    - **Message Content Intent** — required for prefix and AI commands
    - **Server Members Intent** — required for welcome messages and member lookups
-4. Under **OAuth2 → URL Generator**, select scopes `bot` and `applications.commands`, and permissions `117824` (or the specific moderation/management permissions you want).
+4. Under **OAuth2 → URL Generator**, select scopes `bot` and `applications.commands`, and permissions `117824` (or the specific moderation/management permissions you want). Expansion features may also need Manage Roles, Manage Expressions (for `emojiadd`), Manage Nicknames, Manage Channels and Create Invite.
 5. Use the generated URL to invite Ally to your server.
 
 ## 4. Configure `.env`
@@ -43,7 +43,7 @@ GEMINI_API_KEY="your-gemini-api-key"
 PREFIX="!"
 ```
 
-Optional: `STREAM_URL` changes the Streaming activity target URL.
+Optional: `STREAM_URL` changes the Streaming activity target URL. AI usage limits can be tuned with `AI_USER_LIMIT` (default `8` requests per window), `AI_USER_WINDOW` (default `60` seconds), `AI_USER_DAILY_LIMIT` (default `150` per UTC day) and `AI_QUOTA_COOLDOWN` (default `60` seconds after a Gemini quota/rate-limit error). When a limit or API failure hits, Ally pings the user and says the AI API is not working.
 
 If `.env` still has placeholder text, Ally falls back to `token.txt`, `gemini_key.txt` or `gemini_api_key.txt` for compatibility. Those files are gitignored and only used for local convenience.
 
@@ -89,7 +89,7 @@ Open the dashboard at the `url` from `dashboard.json` (default `http://127.0.0.1
 
 ## 7. Verify
 
-- Bot log shows `Logged in as Ally#...` and each `Loaded cog: ...` line (20 cogs).
+- Bot log shows `Logged in as Ally#...` and each `Loaded cog: ...` line (33 cogs / 214 commands).
 - In Discord: `!ping`, `!help`, `!botinfo`.
 - Dashboard: `/api/status` returns `"online": true` while the bot is running (status is refreshed every 10 seconds and treated as offline after 35 seconds).
 - Run offline checks:
@@ -107,4 +107,5 @@ Open the dashboard at the `url` from `dashboard.json` (default `http://127.0.0.1
 | `Discord rejected the token` | Reset/copy the token again; remove quotes/spaces |
 | Dashboard says Offline | Start `python3 main.py`; check `status.json` updates every 10s |
 | Dashboard port in use | Change `port` in `dashboard.json` or run `PORT=9000 python3 web.py` |
-| AI answers are slow / unavailable | Gemini is retried; DuckDuckGo/Wikipedia fallbacks kick in if Gemini keeps failing |
+| AI answers are slow / unavailable | Gemini is retried once; if it still fails or hits quota, Ally pings the user that the AI API is not working and cools down for `AI_QUOTA_COOLDOWN` seconds |
+| "AI API limit reached" pings | The user hit `AI_USER_LIMIT` in `AI_USER_WINDOW` seconds or `AI_USER_DAILY_LIMIT` in a day; raise the env values or wait for the reset |

@@ -37,6 +37,12 @@ class Kick(commands.Cog, name="Kick"):
 
         await member.kick(reason=f"{ctx.author} ({ctx.author.id}): {reason}")
         await ctx.send(embed=mod_embed("Member Kicked", E.KICK, member, ctx.author, reason))
+        try:
+            from cog.modlog import record_case
+
+            await record_case(self.bot, ctx.guild, "kick", member, ctx.author, reason)
+        except Exception as exc:  # noqa: BLE001
+            print(f"Modlog record failed (kick): {exc}", flush=True)
 
 
 async def setup(bot: commands.Bot) -> None:

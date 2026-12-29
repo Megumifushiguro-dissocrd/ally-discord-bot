@@ -61,6 +61,7 @@ class Timeout(commands.Cog, name="Timeout"):
                 extra=[(f"{E.CLOCK} Duration", format_duration(delta), False)],
             )
         )
+        await _record(self.bot, ctx, "timeout", member, reason, f"duration {format_duration(delta)}")
 
     @commands.command(name="untimeout", help="Remove a timeout from a member.", usage="untimeout <member> [reason]")
     @commands.guild_only()
@@ -72,6 +73,16 @@ class Timeout(commands.Cog, name="Timeout"):
 
         await member.timeout(None, reason=f"{ctx.author} ({ctx.author.id}): {reason}")
         await ctx.send(embed=mod_embed("Timeout Removed", E.UNTIMEOUT, member, ctx.author, reason))
+        await _record(self.bot, ctx, "untimeout", member, reason)
+
+
+async def _record(bot: commands.Bot, ctx: commands.Context, action: str, target: discord.abc.User, reason: str, extra: str = "") -> None:
+    try:
+        from cog.modlog import record_case
+
+        await record_case(bot, ctx.guild, action, target, ctx.author, reason, extra=extra)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Modlog record failed ({action}): {exc}", flush=True)
 
 
 async def setup(bot: commands.Bot) -> None:

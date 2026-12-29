@@ -52,15 +52,20 @@
 <script>
 (function () {
   const esc = AllyWeb.escapeHtml;
-  const data = window.ALLY_COMMANDS || [];
+  let data = window.ALLY_COMMANDS || [];
   const wrap = document.getElementById("cmdGroups");
   const count = document.getElementById("cmdCount");
   const search = document.getElementById("cmdSearch");
   const select = document.getElementById("cogSelect");
 
-  const cogs = [];
-  for (const item of data) if (!cogs.includes(item.cog)) cogs.push(item.cog);
-  select.innerHTML = '<option value="">All categories</option>' + cogs.map((c) => '<option value="' + esc(c) + '">' + esc(c) + "</option>").join("");
+  function fillCategories() {
+    const cogs = [];
+    for (const item of data) if (!cogs.includes(item.cog)) cogs.push(item.cog);
+    const current = select.value;
+    select.innerHTML = '<option value="">All categories</option>' + cogs.map((c) => '<option value="' + esc(c) + '">' + esc(c) + "</option>").join("");
+    if (current && cogs.includes(current)) select.value = current;
+  }
+  fillCategories();
 
   function render() {
     const q = search.value.trim().toLowerCase();
@@ -92,9 +97,19 @@
   select.addEventListener("change", render);
   render();
 
-  // Keep the prefix label in sync with the running bot.
+  // Keep the prefix label and command list in sync with the running bot.
   AllyWeb.fetchStatus().then((s) => {
-    if (s && s.prefix) document.getElementById("prefixLabel").textContent = s.prefix;
+    if (!s) return;
+    if (s.prefix) document.getElementById("prefixLabel").textContent = s.prefix;
+    if (Array.isArray(s.commands) && s.commands.length) {
+      data = s.commands.map((c) => ({
+        cog: c.cog || "Other",
+        usage: c.usage || ((s.prefix || "!") + c.name),
+        help: c.help || "No description.",
+      }));
+      fillCategories();
+      render();
+    }
   }).catch(() => {});
 })();
 </script>

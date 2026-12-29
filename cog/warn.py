@@ -96,6 +96,12 @@ class Warn(commands.Cog, name="Warn"):
             extra=[(f"{E.INFO} Warning", f"#{warn_id} • total **{len(warns)}**", False)],
         )
         await ctx.send(embed=embed)
+        try:
+            from cog.modlog import record_case
+
+            await record_case(self.bot, ctx.guild, "warn", member, ctx.author, reason, extra=f"warning #{warn_id} (total {len(warns)})")
+        except Exception as exc:  # noqa: BLE001
+            print(f"Modlog record failed (warn): {exc}", flush=True)
 
     @commands.command(name="warnings", help="List a member's warnings.", usage="warnings <member>")
     @commands.guild_only()

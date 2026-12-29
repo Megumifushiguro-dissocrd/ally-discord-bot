@@ -37,6 +37,7 @@ class Ban(commands.Cog, name="Ban"):
 
         await ctx.guild.ban(member, reason=f"{ctx.author} ({ctx.author.id}): {reason}", delete_message_seconds=0)
         await ctx.send(embed=mod_embed("Member Banned", E.BAN, member, ctx.author, reason))
+        await _record(self.bot, ctx, "ban", member, reason)
 
     @commands.command(name="unban", help="Unban a user by ID or name.", usage="unban <user> [reason]")
     @commands.guild_only()
@@ -49,6 +50,7 @@ class Ban(commands.Cog, name="Ban"):
             return await ctx.send(embed=error_embed("Not banned", f"**{user}** is not banned in this server."))
 
         await ctx.send(embed=mod_embed("Member Unbanned", E.UNBAN, user, ctx.author, reason))
+        await _record(self.bot, ctx, "unban", user, reason)
 
     @commands.command(name="banlist", help="Show the server's banned users.", usage="banlist")
     @commands.guild_only()
@@ -72,6 +74,15 @@ class Ban(commands.Cog, name="Ban"):
             footer="Ally Moderation • banlist",
         )
         await ctx.send(embed=embed)
+
+
+async def _record(bot: commands.Bot, ctx: commands.Context, action: str, target: discord.abc.User, reason: str) -> None:
+    try:
+        from cog.modlog import record_case
+
+        await record_case(bot, ctx.guild, action, target, ctx.author, reason)
+    except Exception as exc:  # noqa: BLE001
+        print(f"Modlog record failed ({action}): {exc}", flush=True)
 
 
 async def setup(bot: commands.Bot) -> None:

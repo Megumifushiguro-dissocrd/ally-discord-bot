@@ -15,6 +15,9 @@ REQUIRED_COGS = [
     "ai", "ban", "kick", "timeout", "dm", "warn", "welcome", "purge", "utility", "help",
     "automod", "autoresponder", "poll", "reminders", "reactionroles", "giveaway", "ticket",
     "embed", "fun", "roles",
+    # Expansion pack
+    "ai_tasks", "ai_tools", "modplus", "modlog", "server_tools", "profile", "tools",
+    "fun_plus", "tags", "starboard", "leveling", "community", "admin",
 ]
 
 REQUIRED_WEB = [
@@ -61,15 +64,67 @@ def test_required_files() -> None:
         assert os.path.isfile(os.path.join("web", name)), f"missing web/{name}"
     for name in REQUIRED_DOCS + REQUIRED_HOSTING:
         assert os.path.isfile(name), f"missing {name}"
-    for name in ("main.py", "web.py", "utils.py", "emoji.py", "requirements.txt", ".env.example", "dashboard.json"):
+    for name in ("main.py", "web.py", "utils.py", "emoji.py", "ai_service.py", "storage.py", "requirements.txt", ".env.example", "dashboard.json"):
         assert os.path.isfile(name), f"missing {name}"
 
 
 def test_compile_all_python() -> None:
-    files = ["main.py", "web.py", "utils.py", "emoji.py"]
+    files = ["main.py", "web.py", "utils.py", "emoji.py", "ai_service.py", "storage.py"]
     files += [os.path.join("cog", name) for name in os.listdir("cog") if name.endswith(".py")]
     for path in files:
         py_compile.compile(path, doraise=True)
+
+
+def test_expansion_commands_load() -> None:
+    import asyncio
+    import main
+
+    async def load() -> tuple[int, int]:
+        bot = main.Ally("!", "")
+        bot.write_status = lambda *a, **k: None  # never touch the live status.json during tests
+        await bot.setup_hook()
+        try:
+            return len(bot.cogs), len(bot.all_commands_flat())
+        finally:
+            await bot.close()
+
+    cogs, commands_count = asyncio.run(load())
+    assert cogs >= 33, f"expected 33 loaded cogs, got {cogs}"
+    assert commands_count >= 200, f"expected 200+ commands, got {commands_count}"
+    print(f"    loaded {cogs} cogs with {commands_count} commands")
+
+
+def test_mention_prefix_and_guild_prefix() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    import main
+
+    async def check() -> None:
+        bot = main.Ally("!", "")
+        bot.write_status = lambda *a, **k: None
+        bot._connection.user = SimpleNamespace(id=123456789012345678)
+        guild = SimpleNamespace(id=99)
+        message = SimpleNamespace(guild=guild, content="<@123456789012345678> ban @user")
+        assert await bot.get_prefix(message) == ["!", "<@123456789012345678>", "<@!123456789012345678>"]
+        bot._guild_prefixes["99"] = "?"
+        assert await bot.get_prefix(message) == ["?", "!", "<@123456789012345678>", "<@!123456789012345678>"]
+        dm_message = SimpleNamespace(guild=None, content="hello")
+        assert await bot.get_prefix(dm_message) == ["!", "<@123456789012345678>", "<@!123456789012345678>"]
+        assert bot.case_insensitive is True
+        assert bot.strip_after_prefix is True
+
+    asyncio.run(check())
+
+
+def test_single_model_and_mention_prefix() -> None:
+    with open("ai_service.py", encoding="utf-8") as f:
+        service = f.read()
+    with open("main.py", encoding="utf-8") as f:
+        bot_src = f.read()
+    assert 'MODEL = "gemini-3.1-flash-lite"' in service
+    assert 'MODEL = "gemini-3.1-flash-lite"' in bot_src
+    assert "def get_prefix" in bot_src and "<@!{self.user.id}>" in bot_src
 
 
 def test_env_and_gitignore() -> None:

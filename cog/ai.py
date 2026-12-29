@@ -1,26 +1,34 @@
-"""AI chat cog: mention/reply or use !ask — Gemini answers in styled embeds."""
+"""AI chat cog: mention, reply or !ask — Gemini answers in styled embeds.
 
-import asyncio
-import time
+Mention + command (`@Ally ban ...`) is handled globally by main.Ally.get_prefix.
+This cog ignores those messages and only answers natural-language mentions/replies.
+"""
 
-import aiohttp
+from __future__ import annotations
+
+import re
+
 import discord
 from discord.ext import commands
-from google import genai
-from google.genai import types
 
 import emoji as E
-from utils import BRAND, error_embed, make_embed
+from ai_service import (
+    AIError,
+    AIUnavailable,
+    AIService,
+    MODEL,
+    send_ai_error,
+)
+from utils import BRAND, VIOLET, make_embed
 
-GEMINI_MODEL = "gemini-3.1-flash-lite"
-AI_TIMEOUT = 20
-GEMINI_TOTAL_WAIT = 50
-MAX_EMBED_CHARS = 4000
+GEMINI_MODEL = MODEL
+MAX_EMBED_CHARS = 3600
 MAX_EMBEDS_PER_MESSAGE = 10
 SYSTEM_PROMPT = (
-    "You are Ally, a friendly and helpful Discord bot. "
+    "You are Ally, a friendly, sharp and helpful Discord bot powered by Gemini 3.1 Flash Lite. "
     "Answer the user's question clearly and accurately, keeping it reasonably concise. "
-    "Format with short paragraphs or bullet points where helpful."
+    "Use Discord markdown: short paragraphs, bullet points, bold key terms and fenced code blocks for code. "
+    "If you are unsure, say so instead of inventing facts."
 )
 
 
@@ -45,152 +53,111 @@ class AI(commands.Cog, name="AI"):
 
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
-        self.client = genai.Client(api_key=bot.gemini_key) if bot.gemini_key else None
 
-    async def ask_gemini(self, question: str) -> str:
-        """Ask Gemini (retrying for a while), then fall back to web lookups."""
-        if self.client is None:
-            raise RuntimeError("No Gemini API key configured.")
-        if self.bot.session is None:
-            self.bot.session = aiohttp.ClientSession()
+    @property
+    def service(self) -> AIService:
+        if getattr(self.bot, "ai_service", None) is None:
+            self.bot.ai_service = AIService(getattr(self.bot, "gemini_key", ""))
+        return self.bot.ai_service
 
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + GEMINI_TOTAL_WAIT
-        last_error: Exception | None = None
-        round_num = 0
-        while loop.time() < deadline:
-            round_num += 1
-            try:
-                response = await asyncio.wait_for(
-                    self.client.aio.models.generate_content(
-                        model=GEMINI_MODEL,
-                        contents=question,
-                        config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT),
-                    ),
-                    timeout=AI_TIMEOUT,
+    async def ask_gemini(self, question: str, user_id: int | None = None) -> str:
+        """Ask Gemini through the shared service (limits, retries, quota cooldown)."""
+        return await self.service.generate(question, system=SYSTEM_PROMPT, user_id=user_id)
+
+    def _build_embeds(self, message: discord.Message, answer: str, question: str) -> list[discord.Embed]:
+        chunks = split_text(answer)
+        embeds: list[discord.Embed] = []
+        for index, chunk in enumerate(chunks):
+            continuation = f" ({index + 1}/{len(chunks)})" if len(chunks) > 1 else ""
+            embed = make_embed(
+                f"{E.SPARKLE} Answer{continuation}",
+                chunk,
+                color=BRAND if index % 2 == 0 else VIOLET,
+                author=message.author,
+                footer=f"Ally AI • {MODEL}" + (f" • part {index + 1}" if len(chunks) > 1 else ""),
+            )
+            if index == 0:
+                embed.set_author(
+                    name=f"{message.author.display_name} asked",
+                    icon_url=message.author.display_avatar.url,
                 )
-                answer = (response.text or "").strip()
-                if answer:
-                    return answer
-                raise RuntimeError("Gemini returned an empty answer")
-            except Exception as exc:  # overloaded / rate limited / timeout -> retry
-                last_error = exc
-                text = str(exc)
-                print(f"{GEMINI_MODEL} round {round_num} failed: {text[:200]}", flush=True)
-                if "RESOURCE_EXHAUSTED" in text or "exceeded your current quota" in text:
-                    break
-                await asyncio.sleep(2)
-
-        # Fallback 1: DuckDuckGo instant answers
-        try:
-            async with self.bot.session.get(
-                "https://api.duckduckgo.com/",
-                params={"q": question, "format": "json", "no_html": 1, "skip_disambig": 1},
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    text = (data.get("AbstractText") or data.get("Answer") or "").strip()
-                    if text:
-                        return text
-        except Exception as exc:
-            print(f"DuckDuckGo fallback failed: {exc}", flush=True)
-
-        # Fallback 2: Wikipedia summary of the question's main topic
-        try:
-            async with self.bot.session.get(
-                "https://en.wikipedia.org/w/api.php",
-                params={"action": "query", "list": "search", "srsearch": question, "srlimit": 1, "format": "json"},
-                timeout=aiohttp.ClientTimeout(total=20),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    hits = data.get("query", {}).get("search", [])
-                    if hits:
-                        import urllib.parse
-
-                        title = urllib.parse.quote(hits[0]["title"].replace(" ", "_"), safe="")
-                        async with self.bot.session.get(
-                            f"https://en.wikipedia.org/api/rest_v1/page/summary/{title}",
-                            timeout=aiohttp.ClientTimeout(total=20),
-                        ) as sresp:
-                            if sresp.status == 200:
-                                sdata = await sresp.json(content_type=None)
-                                extract = (sdata.get("extract") or "").strip()
-                                if extract:
-                                    return extract
-        except Exception as exc:
-            print(f"Wikipedia fallback failed: {exc}", flush=True)
-
-        raise RuntimeError(f"All answer sources failed: {last_error}")
+                embed.add_field(name=f"{E.CHAT} Prompt", value=question[:300] or "-", inline=False)
+            embeds.append(embed)
+        return embeds
 
     async def send_answer(self, message: discord.Message, question: str) -> None:
         async with message.channel.typing():
             try:
-                answer = await self.ask_gemini(question)
-            except Exception as exc:
+                answer = await self.ask_gemini(question, user_id=message.author.id)
+            except AIError as exc:
+                await send_ai_error(message, exc)
+                return
+            except Exception as exc:  # noqa: BLE001
                 print(f"Error answering question: {exc}", flush=True)
-                await message.reply(
-                    embed=error_embed(
-                        "Couldn't get an answer",
-                        "The AI is unavailable right now. Please try again in a moment.",
-                    ),
-                    mention_author=True,
-                )
+                await send_ai_error(message, AIUnavailable(str(exc)))
                 return
 
-        chunks = split_text(answer)
-        embeds = []
-        for i, chunk in enumerate(chunks):
-            embed = make_embed(
-                f"{E.SPARKLE} Answer" if i == 0 else f"{E.SPARKLE} Answer (continued)",
-                chunk,
-                color=BRAND,
-                author=message.author,
-                footer="Ally AI • Gemini 3.1 Flash Lite",
-            )
-            if i == 0:
-                embed.set_author(
-                    name=f"{message.author.display_name} asked:",
-                    icon_url=message.author.display_avatar.url,
-                )
-            embeds.append(embed)
-
+        embeds = self._build_embeds(message, answer, question)
         first = embeds[:MAX_EMBEDS_PER_MESSAGE]
-        await message.reply(embeds=first, mention_author=True)
-        for start in range(MAX_EMBEDS_PER_MESSAGE, len(embeds), MAX_EMBEDS_PER_MESSAGE):
-            await message.channel.send(embeds=embeds[start : start + MAX_EMBEDS_PER_MESSAGE])
+        try:
+            await message.reply(embeds=first, mention_author=True)
+            for start in range(MAX_EMBEDS_PER_MESSAGE, len(embeds), MAX_EMBEDS_PER_MESSAGE):
+                await message.channel.send(embeds=embeds[start : start + MAX_EMBEDS_PER_MESSAGE])
+        except discord.HTTPException as exc:
+            print(f"Could not send AI answer: {exc}", flush=True)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message) -> None:
         if message.author.bot or message.guild is None or self.bot.user is None:
             return
-        if message.content.startswith(self.bot.prefix):
-            return  # let prefix commands handle it
+        content = message.content or ""
 
-        mentioned = self.bot.user in message.mentions
+        # Let normal prefix commands (default or per-guild) be handled by the command system.
+        prefixes = await self.bot.get_prefix(message)
+        for prefix in prefixes:
+            if prefix and not prefix.startswith("<@") and content.startswith(prefix):
+                return
+
+        mention_forms = (f"<@{self.bot.user.id}>", f"<@!{self.bot.user.id}>")
+        starts_with_mention = content.startswith(mention_forms)
+        mentioned = self.bot.user in message.mentions or starts_with_mention
         replied_to_bot = False
         if message.reference is not None and isinstance(message.reference.resolved, discord.Message):
             replied_to_bot = message.reference.resolved.author.id == self.bot.user.id
         if not mentioned and not replied_to_bot:
             return
 
-        import re
-
-        question = re.sub(rf"<@!?{self.bot.user.id}>", " ", message.content).strip()
+        question = re.sub(rf"<@!?{self.bot.user.id}>", " ", content).strip()
         if not question:
-            embed = make_embed(
-                f"{E.HELP} Ask me a question",
-                f"Mention me with a question, like:\n`@{message.guild.me.display_name if message.guild.me else 'Ally'} what is the speed of light?`\n"
-                f"Or use `{self.bot.prefix}ask <question>`.",
-                color=BRAND,
-                author=message.author,
-            )
-            await message.reply(embed=embed, mention_author=True)
+            await message.reply(embed=self._mention_help(message), mention_author=True)
             return
+
+        # `@Ally ban @spammer ...` -> run the real command via the mention prefix.
+        if starts_with_mention:
+            first_word = question.split(maxsplit=1)[0].lower()
+            if self.bot.get_command(first_word) is not None:
+                return
+
         await self.send_answer(message, question)
 
-    @commands.command(name="ask", help="Ask Ally a question directly.", usage="ask <question>")
+    def _mention_help(self, message: discord.Message) -> discord.Embed:
+        name = message.guild.me.display_name if message.guild and message.guild.me else (self.bot.user.display_name if self.bot.user else "Ally")
+        prefix = self.bot.guild_prefix(message.guild.id) if message.guild else self.bot.prefix
+        return make_embed(
+            f"{E.HELP} Ask me anything, or command me",
+            f"Use `@{name}` with a question, a command, or an AI task:",
+            color=BRAND,
+            author=message.author,
+            fields=[
+                (f"{E.CHAT} Ask AI", f"`@{name} why is the sky blue?`", False),
+                (f"{E.SPARKLE} Direct AI", f"`{prefix}ask <question>` (alias `{prefix}ai`)", False),
+                (f"{E.SHIELD} Mention command", f"`@{name} ban @user spamming`\nAlso works for kick, timeout, warn, purge, help...", False),
+                (f"{E.WAND} AI Task", f"`@{name} task timeout @user 10m spamming` — AI picks and runs the right tool.", False),
+            ],
+            footer=f"Ally AI • {MODEL}",
+        )
+
+    @commands.command(name="ask", aliases=["ai"], help="Ask Ally a question directly.", usage="ask <question>")
     async def ask(self, ctx: commands.Context, *, question: str) -> None:
         await self.send_answer(ctx.message, question)
 
