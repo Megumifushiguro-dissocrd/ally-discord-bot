@@ -1,4 +1,4 @@
-"""AI tool commands powered by Gemini 3.1 Flash Lite: summarize, translate, code and more."""
+"""AI tool commands (gemini-3.1-flash-lite): summarize, translate, code and more."""
 
 from __future__ import annotations
 

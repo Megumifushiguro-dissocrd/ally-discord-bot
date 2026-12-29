@@ -110,7 +110,7 @@ WOULD_YOU_RATHER = [
     ("Explore space", "Explore the deep ocean"),
     ("Never use social media again", "Never eat your favourite food again"),
 ]
-SLOT_SYMBOLS = ["🍒", "🍋", "🍇", "🔔", "⭐", "💎", "7️⃣"]
+SLOT_SYMBOLS = E.SLOT_SYMBOLS
 
 
 def _seed_percent(*parts: object) -> int:
@@ -172,8 +172,8 @@ class WouldYouRatherView(discord.ui.View):
         self.votes_a = 0
         self.votes_b = 0
         self.voters: dict[int, str] = {}
-        a = discord.ui.Button(label=f"A • {option_a}"[:80], style=discord.ButtonStyle.primary, emoji="🅰️")
-        b = discord.ui.Button(label=f"B • {option_b}"[:80], style=discord.ButtonStyle.danger, emoji="🅱️")
+        a = discord.ui.Button(label=f"A • {option_a}"[:80], style=discord.ButtonStyle.primary, emoji=E.BUTTON_A)
+        b = discord.ui.Button(label=f"B • {option_b}"[:80], style=discord.ButtonStyle.danger, emoji=E.BUTTON_B)
         a.callback = lambda i: self._vote(i, "a")
         b.callback = lambda i: self._vote(i, "b")
         self.add_item(a)
@@ -186,7 +186,7 @@ class WouldYouRatherView(discord.ui.View):
             f"**A)** {self.option_a}\n**B)** {self.option_b}\n\n"
             f"A • {progress_bar(self.votes_a, total, 12)} (`{self.votes_a}`)\n"
             f"B • {progress_bar(self.votes_b, total, 12)} (`{self.votes_b}`)",
-            badge="🤔",
+            badge=E.THINKING,
             color=VIOLET,
             author=self.author,
             footer="Ally FunPlus • would you rather • vote below",
@@ -217,14 +217,14 @@ class FunPlus(commands.Cog, name="FunPlus"):
 
     @commands.command(name="rps", help="Play rock, paper or scissors against Ally.", usage="rps <rock|paper|scissors>")
     async def rps(self, ctx: commands.Context, choice: str) -> None:
-        options = {"rock": "🪨", "paper": "📄", "scissors": "✂️"}
+        options = dict(E.ROCK_PAPER_SCISSORS)
         user = choice.lower().strip()
         if user not in options:
             return await ctx.send(embed=error_embed("Invalid choice", "Choose `rock`, `paper` or `scissors`."))
         bot_choice = random.choice(list(options))
         wins = {"rock": "scissors", "paper": "rock", "scissors": "paper"}
         if user == bot_choice:
-            result, color, badge = "It's a tie!", AMBER, "🤝"
+            result, color, badge = "It's a tie!", AMBER, E.HANDSHAKE
         elif wins[user] == bot_choice:
             result, color, badge = "You win!", EMERALD, E.TROPHY
         else:
@@ -306,7 +306,13 @@ class FunPlus(commands.Cog, name="FunPlus"):
         second = second or ctx.author
         ids = sorted((first.id, second.id))
         score = _seed_percent(ctx.guild.id, ids[0], ids[1])
-        label = "Soulmates 💞" if score >= 85 else "Great match 💖" if score >= 65 else "Good friends 💛" if score >= 40 else "Maybe just friends 🤝" if score >= 20 else "Not meant to be 💔"
+        label = (
+            f"Soulmates {E.HEARTS}" if score >= 85
+            else f"Great match {E.HEART}" if score >= 65
+            else f"Good friends {E.HEART_GOLD}" if score >= 40
+            else f"Maybe just friends {E.HANDSHAKE}" if score >= 20
+            else f"Not meant to be {E.HEART_BREAK}"
+        )
         bar = progress_bar(score, 100, 14)
         await ctx.send(
             embed=fancy_embed(
@@ -400,7 +406,7 @@ class FunPlus(commands.Cog, name="FunPlus"):
             embed=fancy_embed(
                 "Truth",
                 f"{E.WARN} {random.choice(TRUTHS)}",
-                badge="💬",
+                badge=E.CHAT,
                 color=OCEAN,
                 author=ctx.author,
                 footer="Ally FunPlus • truth",
@@ -413,7 +419,7 @@ class FunPlus(commands.Cog, name="FunPlus"):
             embed=fancy_embed(
                 "Dare",
                 f"{E.FLAME} {random.choice(DARES)}",
-                badge="😈",
+                badge=E.DEVIL,
                 color=SUNSET,
                 author=ctx.author,
                 footer="Ally FunPlus • dare",
@@ -437,22 +443,22 @@ class FunPlus(commands.Cog, name="FunPlus"):
     @commands.command(name="hug", help="Give someone a warm hug.", usage="hug [member]")
     @commands.guild_only()
     async def hug(self, ctx: commands.Context, member: discord.Member | None = None) -> None:
-        await self._action(ctx, member, "hugs", "🤗", ROSE, "A warm, cozy hug — just what the day needed. 💞")
+        await self._action(ctx, member, "hugs", E.HUG, ROSE, f"A warm, cozy hug — just what the day needed. {E.HEARTS}")
 
     @commands.command(name="pat", help="Pat someone on the head.", usage="pat [member]")
     @commands.guild_only()
     async def pat(self, ctx: commands.Context, member: discord.Member | None = None) -> None:
-        await self._action(ctx, member, "pats", "🫳", CYAN, "Pat pat! Good things are coming your way. ✨")
+        await self._action(ctx, member, "pats", E.PAT, CYAN, f"Pat pat! Good things are coming your way. {E.SPARKS}")
 
     @commands.command(name="poke", help="Poke someone.", usage="poke [member]")
     @commands.guild_only()
     async def poke(self, ctx: commands.Context, member: discord.Member | None = None) -> None:
-        await self._action(ctx, member, "pokes", "👉", AMBER, "Poke! Did you feel that? 👀")
+        await self._action(ctx, member, "pokes", E.POKE, AMBER, f"Poke! Did you feel that? {E.EYES}")
 
     @commands.command(name="highfive", help="High-five someone.", usage="highfive [member]")
     @commands.guild_only()
     async def highfive(self, ctx: commands.Context, member: discord.Member | None = None) -> None:
-        await self._action(ctx, member, "high-fives", "🙌", EMERALD, "*CRACK!* Perfect teamwork. ⚡")
+        await self._action(ctx, member, "high-fives", E.HIGH_FIVE, EMERALD, f"*CRACK!* Perfect teamwork. {E.LIGHTNING}")
 
     @commands.command(name="fakeban", help="Playfully fake-ban a member (no real action).", usage="fakeban [member] [reason]")
     @commands.guild_only()
@@ -461,8 +467,8 @@ class FunPlus(commands.Cog, name="FunPlus"):
         await ctx.send(
             embed=fancy_embed(
                 f"{E.BAN} FAKE BAN — {target.display_name}",
-                f"*This is a joke — nobody was actually banned.*\n\n**{target.mention}** was launched into the shadow realm for:\n> {reason}",
-                badge=E.BAN,
+                f"{E.SKULL} *This is a joke — nobody was actually banned.*\n\n**{target.mention}** was launched into the shadow realm for:\n> {reason}",
+                badge=E.SKULL,
                 color=ROSE,
                 author=ctx.author,
                 thumbnail=target.display_avatar,
@@ -505,9 +511,9 @@ class FunPlus(commands.Cog, name="FunPlus"):
     async def achievement(self, ctx: commands.Context, *, text: str) -> None:
         await ctx.send(
             embed=fancy_embed(
-                f"{E.TROPHY} Achievement Get!",
+                f"{E.COOL} Achievement Get!",
                 f"## {truncate(text, 200)}\n{E.STAR} *Awarded by {ctx.author.display_name}*",
-                badge=E.TROPHY,
+                badge=E.COOL,
                 color=GOLD,
                 author=ctx.author,
                 thumbnail=ctx.author.display_avatar,

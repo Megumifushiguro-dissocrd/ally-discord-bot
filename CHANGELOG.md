@@ -2,6 +2,26 @@
 
 All notable changes to Ally are documented here.
 
+## [1.5.0] — 2026-12-29
+
+### Added
+- **`ai.txt` multi-endpoint AI configuration:** up to 4 endpoint blocks (`Endpoint:` … `4Endpoint:`) × 11 API-key slots (`api`, `api1`…`api9`, `api0`). Keys rotate round-robin; quota-hit keys cool down for `AI_QUOTA_COOLDOWN` and fail over automatically; empty/deleted slots are skipped; the file is gitignored and ships as a template (`ai.example.txt`).
+- **`systemprompt.txt` personality file:** hot-reloaded (mtime-cached) system prompt for AI chat; `#` comment lines ignored; built-in default kept as fallback.
+- **Economy cog (14 commands):** wallets + banks, `daily` with streak bonuses, `weekly`, `work` (random jobs + tips), `crime`, `rob`, `gamble` coinflips, `slots`, `pay`, `richest` leaderboard, and `economy set/add/remove/reset` admin commands. Exports shared `credit`/`debit`/`get_account` helpers.
+- **Casino cog (4 commands):** interactive **blackjack** with Hit/Stand/Double buttons (dealer AI, 3:2 naturals, timeout auto-stand), European **roulette** (outside/green/straight bets), fortune **wheel**, and per-member `casinostats`. All bets use economy coins.
+- **Oracle cog (5 commands):** `tarot` (22 Major Arcana, upright/reversed), daily `horoscope` for all 12 signs, `love` compatibility tiers, `predict`, `aura`.
+- **AFK cog (3 commands):** `afk [reason]` with auto-reply when pinged/replied (per-pair cooldown), auto-clear on return, `afkinfo`, `afklist`.
+- **Emoji centralization:** every emoji in the bot now lives in `emoji.py` — added face/reaction emoji (😎 ❌ 😭 💀 👍 ✅ …), game/economy emoji, card suits and reusable lists (`NUMBER_EMOJIS`, `SLOT_SYMBOLS`, `MEDALS`, `ROCK_PAPER_SCISSORS`, `CARD_SUITS`). All inline emoji literals across cogs were replaced with constants.
+- **"Made by Neel Madanlal"** credit: default embed footer (`FOOTER_BRAND`), AI chat/error embeds, AI system prompt and all documentation.
+
+### Changed
+- **Website removed — Discord bot only:** deleted `web.py`, `dashboard.json` and the whole `web/` directory (16 files); removed the status-writer loop from `main.py`; `start.sh`, `Makefile`, `Procfile`, `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docs/HOSTING.md`, `docs/SETUP.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md` and `SECURITY.md` updated for a single-process bot.
+- Bot expanded from 33 cogs / 214 commands to **37 cogs / 240 commands**.
+- `AIService` now rotates credentials from `ai.txt` (falling back to `GEMINI_API_KEY`), retries across keys before failing, and only pings "AI API is not working" when every configured key/endpoint is exhausted.
+- Startup now accepts either `ai.txt` keys or `GEMINI_API_KEY`; clear error message when neither exists.
+- README rewritten (much larger): feature tour, per-cog command table, ai.txt/systemprompt.txt configuration guides, economy/casino/oracle/AFK guides, troubleshooting and FAQ.
+- Tests rebuilt for the bot-only architecture: ai.txt parsing, key rotation/cooldown, system-prompt loading, new-cog command registry and credit-branding checks added; web/dashboard tests removed.
+
 ## [1.4.0] — 2026-12-29
 
 ### Added

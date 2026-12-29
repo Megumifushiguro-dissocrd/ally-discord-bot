@@ -60,7 +60,7 @@ class GiveawayView(discord.ui.View):
         self.message_id = message_id
         button = discord.ui.Button(
             label="Join giveaway",
-            emoji="🎉",
+            emoji=E.PARTY,
             style=discord.ButtonStyle.success,
             custom_id=f"gw_join_{message_id}",
         )
@@ -133,7 +133,7 @@ class Giveaways(commands.Cog, name="Giveaways"):
             entries.append(interaction.user.id)
             self._update(gw)
             await interaction.response.send_message(
-                f"🎉 You're in! ({len(entries)} entr{'y' if len(entries) == 1 else 'ies'})", ephemeral=True
+                f"{E.PARTY} You're in! ({len(entries)} entr{'y' if len(entries) == 1 else 'ies'})", ephemeral=True
             )
 
     async def end_giveaway(self, message_id: int) -> dict | None:
@@ -231,7 +231,7 @@ class Giveaways(commands.Cog, name="Giveaways"):
         await ctx.send(
             embed=make_embed(
                 f"{E.PARTY} New winner — {gw['prize']}",
-                f"🎉 <@{winner}> won the reroll!",
+                f"{E.PARTY} <@{winner}> won the reroll!",
                 color=BRAND,
                 footer="Ally Giveaways",
             )

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Start Ally. Usage: ./start.sh [all|bot|web]
+# Start Ally (Discord bot). Usage: ./start.sh
+# The bot reads its token from .env / token.txt and its AI keys from ai.txt
+# (or GEMINI_API_KEY in .env). AI personality lives in systemprompt.txt.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -14,29 +16,4 @@ elif [ "${AUTO_VENV:-1}" = "1" ]; then
   fi
 fi
 
-target="${1:-all}"
-case "$target" in
-  bot)
-    exec "$PY" main.py
-    ;;
-  web)
-    exec "$PY" web.py
-    ;;
-  all)
-    "$PY" main.py &
-    bot_pid=$!
-    "$PY" web.py &
-    web_pid=$!
-    cleanup() {
-      kill "$bot_pid" "$web_pid" 2>/dev/null || true
-      wait "$bot_pid" "$web_pid" 2>/dev/null || true
-    }
-    trap cleanup INT TERM EXIT
-    wait -n "$bot_pid" "$web_pid"
-    cleanup
-    ;;
-  *)
-    echo "Usage: $0 [all|bot|web]" >&2
-    exit 2
-    ;;
-esac
+exec "$PY" main.py

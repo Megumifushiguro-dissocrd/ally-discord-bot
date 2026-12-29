@@ -1,0 +1,69 @@
+# ============================================================================
+#  Ally — AI configuration (ai.txt)
+# ============================================================================
+#  Ally rotates through every endpoint and API key listed below.
+#
+#  * An "Endpoint:" line sets the API base URL for its block.
+#    Leave it blank to use the default:
+#        https://generativelanguage.googleapis.com
+#  * "api:" plus "api1:" ... "api9:" and "api0:" are 11 API-key slots
+#    per endpoint. Put your key after the colon, e.g.  api: AIzaSy...
+#  * Don't want extra keys? Delete those lines (or leave them empty) —
+#    empty slots are simply skipped.
+#  * If every key on an endpoint hits its quota, Ally automatically
+#    moves to the next key / endpoint and cools the broken one down.
+#  * This file is gitignored — your keys never get uploaded to GitHub.
+#  * The AI model stays gemini-3.1-flash-lite on every endpoint.
+# ============================================================================
+
+Endpoint:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+2Endpoint:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+3Endpoint:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:
+
+4Endpoint:
+api:
+api1:
+api2:
+api3:
+api4:
+api5:
+api6:
+api7:
+api8:
+api9:
+api0:

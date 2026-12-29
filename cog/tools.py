@@ -404,14 +404,14 @@ class Tools(commands.Cog, name="Tools"):
             )
         )
 
-    @commands.command(name="clap", help="Add 👏 between every word.", usage="clap <text>")
+    @commands.command(name="clap", help="Add clap emoji between every word.", usage="clap <text>")
     async def clap(self, ctx: commands.Context, *, text: str) -> None:
-        result = " 👏 ".join(text.split())
+        result = f" {E.CLAP} ".join(text.split())
         await ctx.send(
             embed=fancy_embed(
-                "👏 Clap 👏 text",
-                f"**{truncate(result, 1900) or '👏'}**",
-                badge="👏",
+                f"{E.CLAP} Clap {E.CLAP} text",
+                f"**{truncate(result, 1900) or E.CLAP}**",
+                badge=E.CLAP,
                 color=AMBER,
                 author=ctx.author,
                 footer="Ally Tools • clap",
@@ -425,7 +425,7 @@ class Tools(commands.Cog, name="Tools"):
             embed=fancy_embed(
                 "mOcK tExT",
                 f"**{truncate(result, 1900)}**",
-                badge="🙃",
+                badge=E.SILLY,
                 color=GOLD,
                 author=ctx.author,
                 footer="Ally Tools • mock",

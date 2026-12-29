@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Project integrity checks. Run with .venv/bin/python tests/test_project.py."""
 
-import json
 import os
 import py_compile
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -18,12 +18,8 @@ REQUIRED_COGS = [
     # Expansion pack
     "ai_tasks", "ai_tools", "modplus", "modlog", "server_tools", "profile", "tools",
     "fun_plus", "tags", "starboard", "leveling", "community", "admin",
-]
-
-REQUIRED_WEB = [
-    "glass.css", "_web.html", "_web.js", "home.js", "features.html", "commands.html", "commands.js",
-    "dashboard.html", "dashboard.js", "servers.html", "servers.js", "404.html",
-    "favicon.svg", "logo.svg", "manifest.json", "robots.txt",
+    # 1.5.0 pack
+    "economy", "casino", "oracle", "afk",
 ]
 
 REQUIRED_DOCS = [
@@ -35,41 +31,23 @@ REQUIRED_HOSTING = [
     "Dockerfile", "docker-compose.yml", ".dockerignore", "Procfile", "runtime.txt", "Makefile", "start.sh",
 ]
 
-
-def test_dashboard_json() -> None:
-    with open(os.path.join(ROOT, "dashboard.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
-    assert isinstance(cfg.get("port"), int) and 1 <= cfg["port"] <= 65535, "dashboard.json port must be valid"
-    assert isinstance(cfg.get("url"), str) and cfg["url"].startswith(("http://", "https://")), "dashboard.json url must be a URL"
-    assert isinstance(cfg.get("host"), str) and cfg["host"], "dashboard.json host is required"
-    assert isinstance(cfg.get("title"), str) and cfg["title"], "dashboard.json title is required"
-
-
-def test_web_config_loader() -> None:
-    import web
-
-    cfg = web.CONFIG
-    assert cfg["port"] == web.PORT
-    assert cfg["host"] == web.HOST
-    assert cfg["url"] == web.PUBLIC_URL
-    assert web.APP is not None
-    for route in ("/api/status", "/api/config", "/commands", "/features", "/dashboard", "/servers", "/_web.js", "/glass.css"):
-        assert route in {r.resource.canonical for r in web.APP.router.routes()}, f"missing route {route}"
+REQUIRED_CONFIG = ["systemprompt.txt", "ai.example.txt"]
 
 
 def test_required_files() -> None:
     for name in REQUIRED_COGS:
         assert os.path.isfile(os.path.join("cog", f"{name}.py")), f"missing cog/{name}.py"
-    for name in REQUIRED_WEB:
-        assert os.path.isfile(os.path.join("web", name)), f"missing web/{name}"
-    for name in REQUIRED_DOCS + REQUIRED_HOSTING:
+    for name in REQUIRED_DOCS + REQUIRED_HOSTING + REQUIRED_CONFIG:
         assert os.path.isfile(name), f"missing {name}"
-    for name in ("main.py", "web.py", "utils.py", "emoji.py", "ai_service.py", "storage.py", "requirements.txt", ".env.example", "dashboard.json"):
+    for name in ("main.py", "utils.py", "emoji.py", "ai_service.py", "storage.py", "requirements.txt", ".env.example"):
         assert os.path.isfile(name), f"missing {name}"
+    # The website was removed — only the Discord bot remains.
+    for gone in ("web.py", "dashboard.json", "web"):
+        assert not os.path.exists(gone), f"{gone} should have been removed"
 
 
 def test_compile_all_python() -> None:
-    files = ["main.py", "web.py", "utils.py", "emoji.py", "ai_service.py", "storage.py"]
+    files = ["main.py", "utils.py", "emoji.py", "ai_service.py", "storage.py"]
     files += [os.path.join("cog", name) for name in os.listdir("cog") if name.endswith(".py")]
     for path in files:
         py_compile.compile(path, doraise=True)
@@ -77,11 +55,11 @@ def test_compile_all_python() -> None:
 
 def test_expansion_commands_load() -> None:
     import asyncio
+
     import main
 
     async def load() -> tuple[int, int]:
         bot = main.Ally("!", "")
-        bot.write_status = lambda *a, **k: None  # never touch the live status.json during tests
         await bot.setup_hook()
         try:
             return len(bot.cogs), len(bot.all_commands_flat())
@@ -89,9 +67,34 @@ def test_expansion_commands_load() -> None:
             await bot.close()
 
     cogs, commands_count = asyncio.run(load())
-    assert cogs >= 33, f"expected 33 loaded cogs, got {cogs}"
-    assert commands_count >= 200, f"expected 200+ commands, got {commands_count}"
+    assert cogs >= 37, f"expected 37 loaded cogs, got {cogs}"
+    assert commands_count >= 235, f"expected 235+ commands, got {commands_count}"
     print(f"    loaded {cogs} cogs with {commands_count} commands")
+
+
+def test_new_cog_commands_registered() -> None:
+    import asyncio
+
+    import main
+
+    async def load() -> set[str]:
+        bot = main.Ally("!", "")
+        await bot.setup_hook()
+        try:
+            return {cmd.qualified_name.lower() for cmd in bot.all_commands_flat()}
+        finally:
+            await bot.close()
+
+    names = asyncio.run(load())
+    expected = {
+        "balance", "daily", "weekly", "work", "crime", "rob", "gamble", "slots", "pay", "richest",
+        "economy set", "economy add", "economy remove", "economy reset",
+        "blackjack", "roulette", "wheel", "casinostats",
+        "tarot", "horoscope", "love", "predict", "aura",
+        "afk", "afkinfo", "afklist",
+    }
+    missing = expected - names
+    assert not missing, f"missing commands: {sorted(missing)}"
 
 
 def test_mention_prefix_and_guild_prefix() -> None:
@@ -102,7 +105,6 @@ def test_mention_prefix_and_guild_prefix() -> None:
 
     async def check() -> None:
         bot = main.Ally("!", "")
-        bot.write_status = lambda *a, **k: None
         bot._connection.user = SimpleNamespace(id=123456789012345678)
         guild = SimpleNamespace(id=99)
         message = SimpleNamespace(guild=guild, content="<@123456789012345678> ban @user")
@@ -125,17 +127,100 @@ def test_single_model_and_mention_prefix() -> None:
     assert 'MODEL = "gemini-3.1-flash-lite"' in service
     assert 'MODEL = "gemini-3.1-flash-lite"' in bot_src
     assert "def get_prefix" in bot_src and "<@!{self.user.id}>" in bot_src
+    # No leftover website code or Gemini/Google credit branding.
+    assert "web.py" not in bot_src and "dashboard" not in bot_src.lower()
+    for path in ("main.py", "utils.py", "cog/ai.py", "ai_service.py"):
+        with open(path, encoding="utf-8") as f:
+            assert "powered by gemini" not in f.read().lower(), f"{path} still credits Gemini"
 
 
 def test_env_and_gitignore() -> None:
     with open(".gitignore", encoding="utf-8") as f:
         ignored = f.read()
-    for secret in (".env", "token.txt", "gemini_key.txt", ".gh_token", "status.json", "data/"):
+    for secret in (".env", "token.txt", "gemini_key.txt", ".gh_token", "status.json", "data/", "ai.txt"):
         assert secret in ignored, f".gitignore should ignore {secret}"
     with open(".env.example", encoding="utf-8") as f:
         example = f.read()
     for key in ("TOKEN", "GEMINI_API_KEY", "PREFIX"):
         assert key in example, f".env.example should document {key}"
+
+
+def test_ai_config_parsing() -> None:
+    import ai_service
+
+    # The shipped template has 4 endpoint blocks with 11 key slots each, all empty.
+    endpoints = ai_service.load_ai_endpoints("ai.example.txt")
+    assert len(endpoints) == 4, f"expected 4 endpoint blocks, got {len(endpoints)}"
+    assert all(ep["url"] == ai_service.DEFAULT_ENDPOINT for ep in endpoints)
+    assert all(not ep["keys"] for ep in endpoints), "template keys must be empty"
+    assert not ai_service.ai_keys_configured("ai.example.txt")
+
+    # A filled config parses keys and skips empty/deleted slots.
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as tmp:
+        tmp.write(
+            "# comment line\n"
+            "Endpoint:\n"
+            'api: "KEY-A"\n'
+            "api1:\n"
+            "api2: KEY-C\n"
+            "\n"
+            "2Endpoint: https://example.invalid/v1\n"
+            "api: KEY-D\n"
+            "api0: KEY-E\n"
+        )
+        path = tmp.name
+    try:
+        parsed = ai_service.load_ai_endpoints(path)
+        assert len(parsed) == 2
+        assert parsed[0] == {"url": ai_service.DEFAULT_ENDPOINT, "keys": ["KEY-A", "KEY-C"]}
+        assert parsed[1] == {"url": "https://example.invalid/v1", "keys": ["KEY-D", "KEY-E"]}
+        assert ai_service.ai_keys_configured(path)
+
+        # Missing files simply return nothing.
+        assert ai_service.load_ai_endpoints(path + ".missing") == []
+    finally:
+        os.unlink(path)
+
+
+def test_ai_service_rotation() -> None:
+    import time
+
+    import ai_service
+
+    service = ai_service.AIService("env-key")
+    # Falls back to the env key when ai.txt has no keys.
+    assert service._pairs and service._pairs[0][1] == "env-key"
+
+    service._pairs = [("https://a.invalid", "K1"), ("https://b.invalid", "K2"), ("https://c.invalid", "K3")]
+    first = service._next_pair()
+    second = service._next_pair()
+    assert first != second, "rotation should move between keys"
+    # Cooled-down keys are skipped.
+    service._pair_down[first] = time.time() + 60
+    third = service._next_pair()
+    assert third != first
+    # When every key is down, no pair is returned.
+    for index in range(len(service._pairs)):
+        service._pair_down[index] = time.time() + 60
+    assert service._next_pair() is None
+
+
+def test_system_prompt_file() -> None:
+    import ai_service
+
+    prompt = ai_service.load_system_prompt("systemprompt.txt")
+    assert prompt and "#" not in prompt.splitlines()[0], "comments must be stripped from the prompt"
+    assert "Ally" in prompt
+
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as tmp:
+        tmp.write("# just a comment\nBe brief and kind.\n")
+        path = tmp.name
+    try:
+        assert ai_service.load_system_prompt(path) == "Be brief and kind."
+    finally:
+        os.unlink(path)
+    # A missing file falls back to the built-in default.
+    assert ai_service.load_system_prompt(path + ".missing") == ai_service.DEFAULT_SYSTEM
 
 
 def test_cog_list_registered() -> None:
@@ -145,11 +230,20 @@ def test_cog_list_registered() -> None:
         assert f'"{name}"' in source, f"cog {name} not present in main.py COG_NAMES"
 
 
+def test_credit_branding() -> None:
+    with open("utils.py", encoding="utf-8") as f:
+        utils_src = f.read()
+    assert 'FOOTER_BRAND = "Ally • Made by Neel Madanlal"' in utils_src
+    with open("README.md", encoding="utf-8") as f:
+        readme = f.read()
+    assert "Made by" in readme and "Neel Madanlal" in readme
+
+
 def test_repo_file_count() -> None:
     skip_dirs = {".git", ".venv", "__pycache__", "data", ".pytest_cache"}
     skip_files = {
         ".env", "token.txt", "gemini_key.txt", "gemini_api_key.txt", ".gh_token",
-        "status.json", "status.json.tmp", "gg.html", "AGENTS.md",
+        "status.json", "status.json.tmp", "gg.html", "AGENTS.md", "ai.txt",
     }
     count = 0
     for base, dirs, files in os.walk(ROOT):

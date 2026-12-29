@@ -4,10 +4,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      - PORT=${PORT:-8000}
-    ports:
-      - "127.0.0.1:8000:8000"
     volumes:
       - ./data:/app/data
-    command: ["./start.sh", "all"]
+      # Optional: mount your AI keys and personality instead of .env keys.
+      # - ./ai.txt:/app/ai.txt:ro
+      # - ./systemprompt.txt:/app/systemprompt.txt:ro
+    command: ["./start.sh"]

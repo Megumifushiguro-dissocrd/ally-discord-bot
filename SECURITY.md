@@ -25,6 +25,7 @@ This repository must never contain:
 
 - `.env`
 - `token.txt`, `gemini_key.txt`, `gemini_api_key.txt`
+- `ai.txt` (AI endpoint + API key configuration)
 - `.gh_token`
 - `data/*.json` runtime configuration
 - `status.json` (contains live server names/member counts)
@@ -33,7 +34,7 @@ All of these are listed in `.gitignore`. If a secret is ever committed, **rotate
 
 ## Operational notes
 
-- `web.py` binds to `host` from `dashboard.json` (default `127.0.0.1`). Only change `host` to `0.0.0.0` on a trusted host or behind a proper reverse proxy/firewall.
-- The dashboard exposes read-only status information (`/api/status`, `/api/config`). It does not expose tokens or API keys.
+- Ally is a single Discord bot process (the old web dashboard was removed in 1.5.0) — there are no open HTTP ports to secure.
+- `ai.txt` holds your AI API keys and is gitignored; never commit, screenshot or paste it. Rotate any key that leaked.
 - The bot requires the **Message Content** and **Server Members** privileged intents. Grant only the permissions Ally needs (invite permission integer `117824`).
 - Never paste tokens into Discord chat, issues or logs.

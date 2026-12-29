@@ -51,6 +51,10 @@ COG_CATEGORY = {
     "Admin": "Utility",
     "Fun": "Fun",
     "FunPlus": "Fun",
+    "Economy": "Fun",
+    "Casino": "Fun",
+    "Oracle": "Fun",
+    "AFK": "Community",
 }
 
 CATEGORY_ICON = {

@@ -25,7 +25,7 @@ GEMINI_MODEL = MODEL
 MAX_EMBED_CHARS = 3600
 MAX_EMBEDS_PER_MESSAGE = 10
 SYSTEM_PROMPT = (
-    "You are Ally, a friendly, sharp and helpful Discord bot powered by Gemini 3.1 Flash Lite. "
+    "You are Ally, a friendly, sharp and helpful Discord bot made by Neel Madanlal. "
     "Answer the user's question clearly and accurately, keeping it reasonably concise. "
     "Use Discord markdown: short paragraphs, bullet points, bold key terms and fenced code blocks for code. "
     "If you are unsure, say so instead of inventing facts."
@@ -74,7 +74,7 @@ class AI(commands.Cog, name="AI"):
                 chunk,
                 color=BRAND if index % 2 == 0 else VIOLET,
                 author=message.author,
-                footer=f"Ally AI • {MODEL}" + (f" • part {index + 1}" if len(chunks) > 1 else ""),
+                footer="Ally AI • Made by Neel Madanlal" + (f" • part {index + 1}" if len(chunks) > 1 else ""),
             )
             if index == 0:
                 embed.set_author(
@@ -154,7 +154,7 @@ class AI(commands.Cog, name="AI"):
                 (f"{E.SHIELD} Mention command", f"`@{name} ban @user spamming`\nAlso works for kick, timeout, warn, purge, help...", False),
                 (f"{E.WAND} AI Task", f"`@{name} task timeout @user 10m spamming` — AI picks and runs the right tool.", False),
             ],
-            footer=f"Ally AI • {MODEL}",
+            footer="Ally AI • Made by Neel Madanlal",
         )
 
     @commands.command(name="ask", aliases=["ai"], help="Ask Ally a question directly.", usage="ask <question>")

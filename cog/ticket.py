@@ -36,7 +36,7 @@ class TicketPanelView(discord.ui.View):
         super().__init__(timeout=None)
         self.cog = cog
 
-    @discord.ui.button(label="Open ticket", emoji="🎫", style=discord.ButtonStyle.primary, custom_id="ticket_open")
+    @discord.ui.button(label="Open ticket", emoji=E.TICKET, style=discord.ButtonStyle.primary, custom_id="ticket_open")
     async def open_ticket(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
         await self.cog.open_ticket(interaction)
 
@@ -46,7 +46,7 @@ class TicketCloseView(discord.ui.View):
         super().__init__(timeout=None)
         self.cog = cog
 
-    @discord.ui.button(label="Close ticket", emoji="🔒", style=discord.ButtonStyle.danger, custom_id="ticket_close")
+    @discord.ui.button(label="Close ticket", emoji=E.LOCK, style=discord.ButtonStyle.danger, custom_id="ticket_close")
     async def close_ticket(self, interaction: discord.Interaction, _button: discord.ui.Button) -> None:
         await self.cog.close_ticket(interaction)
 

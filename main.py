@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Ally — a multi-feature Discord bot powered by Gemini.
+"""Ally — a multi-feature Discord bot made by Neel Madanlal.
 
-Run:  python3 main.py   (or ./main.py)
+Run:  python3 main.py   (or ./start.sh)
 This script automatically re-runs itself with the project's .venv.
 
-Configuration lives in .env:
-    TOKEN="..."            Discord bot token
-    GEMINI_API_KEY="..."   Google Gemini API key
-    PREFIX="!"             Command prefix
+Configuration:
+    .env               TOKEN="...", PREFIX="!", optional GEMINI_API_KEY="..."
+    ai.txt             API endpoints + keys (4 endpoint blocks, 11 slots each)
+    systemprompt.txt   Ally's AI personality (editable without restart)
+    token.txt          fallback token file
 """
 
 import asyncio
-import json
-import math
 import os
 import sys
 import time
@@ -29,7 +28,7 @@ from discord.ext import commands
 from dotenv import load_dotenv
 
 import emoji as E
-from ai_service import AIService
+from ai_service import AIService, ai_keys_configured
 from storage import load_json, save_json
 from utils import error_embed, info_embed
 
@@ -37,7 +36,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 MODEL = "gemini-3.1-flash-lite"
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 STREAM_URL = os.getenv("STREAM_URL", "https://www.twitch.tv/ally")
 COG_NAMES = [
     # Core moderation & community
@@ -76,6 +75,11 @@ COG_NAMES = [
     "leveling",
     "community",
     "admin",
+    # 1.5.0 pack — economy, casino, oracle, AFK
+    "economy",
+    "casino",
+    "oracle",
+    "afk",
 ]
 PRESENCE_INTERVAL = 15
 
@@ -126,10 +130,10 @@ class Ally(commands.Bot):
         self.version = VERSION
         self.started_at = time.time()
         self.session: aiohttp.ClientSession | None = None
-        self._status_task: asyncio.Task | None = None
         self._presence_task: asyncio.Task | None = None
         self._presence_index = 0
-        self.ai_service = AIService(gemini_key) if gemini_key else None
+        # AIService rotates every endpoint/key from ai.txt and falls back to gemini_key.
+        self.ai_service = AIService(gemini_key)
         loaded_settings = load_json("settings", {})
         self._guild_prefixes: dict[str, str] = loaded_settings if isinstance(loaded_settings, dict) else {}
 
@@ -179,20 +183,16 @@ class Ally(commands.Bot):
             except Exception as exc:
                 print(f"Failed to load cog {name}: {exc}", flush=True)
         self._presence_task = asyncio.create_task(self._presence_loop())
-        self._status_task = asyncio.create_task(self._status_loop())
 
     async def close(self) -> None:
-        for task in (self._presence_task, self._status_task):
-            if task is not None:
-                task.cancel()
-        self.write_status(False)
+        if self._presence_task is not None:
+            self._presence_task.cancel()
         if self.session is not None:
             await self.session.close()
         await super().close()
 
     async def on_ready(self) -> None:
         print(f"Logged in as {self.user} (id: {self.user.id})", flush=True)
-        self.write_status(True)
 
     # ---- rotating activities ---------------------------------------------
     def _next_activity(self) -> discord.Activity:
@@ -216,65 +216,6 @@ class Ally(commands.Bot):
                     except Exception as exc:
                         print(f"Presence update failed: {exc}", flush=True)
                 await asyncio.sleep(PRESENCE_INTERVAL)
-        except asyncio.CancelledError:
-            pass
-
-    # ---- dashboard status -------------------------------------------------
-    def write_status(self, online: bool = True) -> None:
-        """Write live bot stats for the web dashboard (web.py)."""
-        commands_list = [
-            {
-                "name": cmd.qualified_name,
-                "help": (cmd.help or "").split("\n")[0],
-                "usage": f"{self.prefix}{cmd.usage or cmd.qualified_name}",
-                "cog": cmd.cog_name or "",
-            }
-            for cmd in self.all_commands_flat()
-        ]
-        guilds = [
-            {
-                "id": g.id,
-                "name": g.name,
-                "members": g.member_count or 0,
-                "icon": g.icon.url if g.icon else "",
-            }
-            for g in sorted(self.guilds, key=lambda g: -(g.member_count or 0))
-        ]
-        status = {
-            "name": self.user.name if self.user else "Ally",
-            "display_name": self.user.display_name if self.user else "Ally",
-            "id": self.user.id if self.user else None,
-            "avatar": self.user.display_avatar.url if self.user else "",
-            "servers": len(self.guilds),
-            "members": sum(g.member_count or 0 for g in self.guilds),
-            "latency_ms": round(self.latency * 1000) if math.isfinite(self.latency) and self.latency > 0 else None,
-            "uptime_s": int(time.time() - self.started_at),
-            "model": self.model,
-            "version": VERSION,
-            "prefix": self.prefix,
-            "mention": f"@{self.user.display_name}" if self.user else "@Ally",
-            "ai": self.ai_service.snapshot() if self.ai_service is not None else {},
-            "commands_count": len(commands_list),
-            "commands": commands_list,
-            "cogs": sorted(self.cogs.keys()),
-            "guilds": guilds,
-            "online": online,
-            "updated": int(time.time()),
-        }
-        path = os.path.join(BASE_DIR, "status.json")
-        try:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(status, f)
-            os.replace(tmp, path)
-        except OSError as exc:
-            print(f"Could not write status.json: {exc}", flush=True)
-
-    async def _status_loop(self) -> None:
-        try:
-            while True:
-                self.write_status(True)
-                await asyncio.sleep(10)
         except asyncio.CancelledError:
             pass
 
@@ -323,10 +264,11 @@ def main() -> None:
             "Put your token in .env as TOKEN=\"...\" (or in token.txt next to main.py)."
         )
     gemini_key = load_gemini_key()
-    if not gemini_key:
+    if not gemini_key and not ai_keys_configured():
         raise SystemExit(
-            "No Gemini API key found.\n"
-            "Put your key in .env as GEMINI_API_KEY=\"...\" (or in gemini_key.txt next to main.py)."
+            "No AI API key found.\n"
+            "Either fill a key into ai.txt (Endpoint blocks, e.g.  api: AIzaSy...) "
+            "or set GEMINI_API_KEY=\"...\" in .env / gemini_key.txt."
         )
 
     bot = Ally(load_prefix(), gemini_key)

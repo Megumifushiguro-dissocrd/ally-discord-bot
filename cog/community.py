@@ -58,7 +58,7 @@ def _suggestion_embed(item: dict) -> discord.Embed:
         badge=icon,
         color=color,
         fields=fields,
-        footer="Ally Community • react 👍 or 👎 to vote",
+        footer=f"Ally Community • react {E.THUMBS_UP} or {E.THUMBS_DOWN} to vote",
     )
 
 
@@ -141,8 +141,8 @@ class Community(commands.Cog, name="Community"):
         }
         try:
             message = await channel.send(embed=_suggestion_embed(item))
-            await message.add_reaction("👍")
-            await message.add_reaction("👎")
+            await message.add_reaction(E.THUMBS_UP)
+            await message.add_reaction(E.THUMBS_DOWN)
         except discord.Forbidden:
             return await ctx.send(embed=error_embed("Missing permission", f"I can't post in {channel.mention}."))
         item["message_id"] = message.id
@@ -612,7 +612,7 @@ class Community(commands.Cog, name="Community"):
                 entry["record_holder"] = message.author.id
             save_json(COUNTING_KEY, store)
             try:
-                await message.add_reaction("✅")
+                await message.add_reaction(E.CHECK_MARK)
             except discord.HTTPException:
                 pass
             if number % 100 == 0:

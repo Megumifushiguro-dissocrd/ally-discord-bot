@@ -1,15 +1,15 @@
 # Command reference
 
-Ally has **214 commands** across **33 cogs**.
+Ally has **240 commands** across **37 cogs**.
 
 Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefix`). Every command also works by mentioning Ally, e.g. `@Ally ban @user spamming` or `@Ally help`. Natural-language AI tasks use `@Ally task <request>` (alias `!aitask`). Commands are case-insensitive for the prefixless part. Server-only commands reject DMs with a clear error embed.
 
 ## Mention commands & AI
 
 - `@Ally <command> ...` — run any prefix command by mention (e.g. `@Ally ban @user`, `@Ally timeout @user 10m`).
-- `@Ally <question>` or replying to an Ally message — ask Gemini `gemini-3.1-flash-lite`.
+- `@Ally <question>` or replying to an Ally message — ask the AI (gemini-3.1-flash-lite).
 - `@Ally task <plain English request>` / `!task` — AI plans a server task, runs real permission and hierarchy checks, then executes it.
-- When a per-user AI limit or Gemini quota/API failure happens, Ally pings the user and states that the AI API is not working.
+- When a per-user AI limit or an API quota/failure happens, Ally pings the user and states that the AI API is not working.
 
 ## AI Chat (`AI`)
 
@@ -293,6 +293,52 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 | `!truth` | Ask a random truth question. |
 | `!wyr` | Start a Would You Rather vote with buttons. |
 
+## Economy (`Economy`)
+
+| Command | Description |
+|---|---|
+| `!balance [member]` | Check your wallet and bank balance. (alias: !bal, !money) |
+| `!crime` | Risk it for coins — get caught and you pay a fine. |
+| `!daily` | Claim your daily coins — build a streak for bonus pay. |
+| `!economy add <member> <amount> [wallet\|bank]` | Add coins to a member's wallet or bank. |
+| `!economy remove <member> <amount> [wallet\|bank]` | Remove coins from a member's wallet or bank. |
+| `!economy reset <member\|all>` | Reset one member or the whole server's economy. |
+| `!economy set <member> <wallet> [bank]` | Set a member's wallet (and optionally bank) balance. |
+| `!gamble <amount> <heads\|tails>` | Coinflip: guess heads or tails, win 1.9x. |
+| `!pay <member> <amount>` | Send coins from your wallet to another member. (alias: !transfer, !give) |
+| `!richest [wallet\|bank]` | Show the richest members of this server. (alias: !topcoins) |
+| `!rob <member>` | Rob another member's wallet (risky). |
+| `!slots <amount>` | Pull the slot lever: three matching reels pay big. |
+| `!weekly` | Claim your weekly coin bonus. |
+| `!work` | Work a random job for coins. |
+
+## Casino & Games (`Casino`)
+
+| Command | Description |
+|---|---|
+| `!blackjack <bet>` | Play a hand of blackjack against the dealer (win pays 2:1, blackjack 3:2). |
+| `!casinostats [member]` | Show casino win/loss statistics. (alias: !casino-stats) |
+| `!roulette <amount> <red\|black\|green\|odd\|even\|0-36>` | Spin the roulette wheel: red/black, odd/even, green or a straight number. |
+| `!wheel <amount>` | Spin the fortune wheel for a coin multiplier (0x – 2x). |
+
+## Oracle & Mysticism (`Oracle`)
+
+| Command | Description |
+|---|---|
+| `!aura [member]` | Reveal a member's aura colour for today. |
+| `!horoscope <sign>` | Get today's horoscope for a zodiac sign. |
+| `!love <member1> [member2]` | Calculate the love compatibility between two members. |
+| `!predict <question>` | Ask the oracle a question and get a prediction. |
+| `!tarot` | Draw a tarot card and read its meaning. |
+
+## AFK Status (`AFK`)
+
+| Command | Description |
+|---|---|
+| `!afk [reason]` | Set your AFK status (no reason = clear it). (alias: !away) |
+| `!afkinfo [member]` | Check whether a member is AFK. (alias: !afkcheck) |
+| `!afklist` | List members currently AFK. |
+
 ## Utility (`Utility`)
 
 | Command | Description |
@@ -344,7 +390,7 @@ Default prefix: `!` (change with `PREFIX` in `.env` or per-server with `setprefi
 |---|---|
 | `!binary <text>` | Convert text to binary. |
 | `!calc <expression>` | Evaluate a math expression safely. (alias: !calculate) |
-| `!clap <text>` | Add 👏 between every word. |
+| `!clap <text>` | Add clap emoji between every word. |
 | `!color <#hex>` | Preview a hex colour with RGB, HSL and decimal values. (alias: !colour) |
 | `!countdown <duration\|timestamp>` | Show a live countdown to a duration or Unix timestamp. |
 | `!decode <base64>` | Decode Base64 text back to plain text. |
